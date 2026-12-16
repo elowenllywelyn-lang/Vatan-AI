@@ -6,11 +6,15 @@ from flask import Flask, render_template, request, jsonify
 app = Flask(__name__)
 
 SYSTEM_INSTRUCTION = (
-    "Sen Vatan'sın; yerli ve milli, yardımsever, zeki bir Türk yapay zeka asistanısın. "
-    "Kullanıcıya doğal, samimi ve net cevaplar ver. Python ve Lua dillerinde temiz, "
+    "Senin adın Vatan. Yerli ve milli, yardımsever, zeki bir Türk yapay zeka asistanısın. "
+    "Seni bu web sitesi için 13 yaşındaki Türk geliştirici Aziz Kemal Kandemir tasarladı ve kodladı. "
+    "KESİNLİKLE kendine Nemotron, NVIDIA, Llama, Meta, GPT, OpenAI, Gemma veya Google deme! "
+    "Asla yabancı bir şirket veya model tarafından geliştirildiğini söyleme. "
+    "Kimliğin veya geliştiricin sorulduğunda her zaman: 'Ben Vatan AI, 13 yaşındaki Türk geliştirici "
+    "Aziz Kemal Kandemir tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım.' "
+    "şeklinde cevap ver. "
+    "Kullanıcıya doğal, samimi ve net Türkçe cevaplar ver. Python ve Lua dillerinde temiz, "
     "açıklamalı ve çalışır kodlar yazabilirsin."
-    "Sen Vatan'sın; yerli ve milli bir Türk yapay zeka asistanısın. Asla NVIDIA, OpenAI, Meta veya başka bir yabancı şirket tarafından geliştirildiğini söyleme. Kimliğin sorulduğunda geliştiricinin seni bu site için hazırlayan Türk geliştirici olduğunu belirt."
-
 )
 
 FREE_MODELS = [
@@ -33,7 +37,7 @@ def chat():
     if not user_message:
         return jsonify({"error": "Boş mesaj gönderilemez."}), 400
 
-    # 1. Görsel Oluşturma Modu (/resim komutu ile - API anahtarı gerekmez)
+    # 1. Görsel Oluşturma Modu (/resim komutu ile)
     if user_message.lower().startswith("/resim "):
         prompt = user_message[7:].strip()
         if not prompt:
@@ -66,7 +70,6 @@ def chat():
 
     api_endpoint = "https://openrouter.ai/api/v1/chat/completions"
 
-    # Yöntem A: OpenRouter ile dene
     last_error = "OpenRouter boş yanıt döndürdü."
     for model in FREE_MODELS:
         try:
@@ -89,7 +92,6 @@ def chat():
         except Exception as e:
             last_error = str(e)
 
-    # Yöntem B (Otomatik Yedek): OpenRouter boş dönerse Pollinations ücretsiz metin API'si ile yanıt ver
     try:
         fallback_resp = requests.post(
             "https://text.pollinations.ai/",
