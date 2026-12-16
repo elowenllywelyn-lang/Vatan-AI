@@ -8,18 +8,19 @@
     <style>
         :root {
             --bg-main: #0f1115;
-            --bg-panel: #14171d;
-            --bg-card: #1a1e26;
-            --bg-input: #14171d;
+            --bg-sidebar: #13161c;
+            --bg-panel: #161920;
+            --bg-card: #1c2029;
+            --bg-input: #181c24;
             --border-color: #2a303c;
             --text-main: #f1f5f9;
             --text-muted: #94a3b8;
             --accent: #dc2626;
             --accent-hover: #b91c1c;
-            --font-size-base: 15px;
         }
         body.light-theme {
             --bg-main: #f8fafc;
+            --bg-sidebar: #f1f5f9;
             --bg-panel: #ffffff;
             --bg-card: #ffffff;
             --bg-input: #f1f5f9;
@@ -27,37 +28,41 @@
             --text-main: #0f172a;
             --text-muted: #475569;
         }
-        body.font-small { --font-size-base: 13.5px; }
-        body.font-medium { --font-size-base: 15px; }
-        body.font-large { --font-size-base: 17px; }
-
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         body { background-color: var(--bg-main); color: var(--text-main); display: flex; flex-direction: column; height: 100vh; transition: background 0.2s, color 0.2s; }
 
-        header { background: linear-gradient(90deg, #991b1b, #dc2626); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.3); flex-wrap: wrap; gap: 10px; }
-        .logo-area { display: flex; align-items: center; gap: 10px; }
-        .logo-badge { background: #fff; width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
-        .title-group h1 { font-size: 18px; font-weight: 800; color: #fff; }
+        header { background: linear-gradient(90deg, #991b1b, #dc2626); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.3); flex-wrap: wrap; gap: 10px; z-index: 10; }
+        .logo-area { display: flex; align-items: center; gap: 11px; }
+        .logo-badge { background: #fff; width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
+        .title-group h1 { font-size: 18px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px; }
         .title-group p { font-size: 11.5px; color: #fee2e2; }
 
-        .header-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .header-controls { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
         select.mode-select { background: rgba(0,0,0,0.25); color: #fff; border: 1px solid rgba(255,255,255,0.35); padding: 6px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; outline: none; }
         select.mode-select option { background: #1a1e26; color: #fff; }
         .btn-top { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); color: #fff; padding: 6px 11px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600; transition: 0.2s; }
         .btn-top:hover { background: rgba(255,255,255,0.32); }
 
-        #chat-box { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; max-width: 900px; width: 100%; margin: 0 auto; }
+        #api-panel { display: none; background: var(--bg-panel); padding: 12px 20px; border-bottom: 1px solid var(--border-color); gap: 10px; align-items: center; flex-wrap: wrap; }
+        #api-panel input { flex: 1; min-width: 220px; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-main); }
+        #api-panel button { background: var(--accent); color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        #api-panel span { font-size: 12px; color: var(--text-muted); }
 
-        .welcome-container { margin: auto; text-align: center; max-width: 680px; padding: 20px 10px; }
-        .welcome-container h2 { font-size: 26px; font-weight: 800; margin-bottom: 8px; color: #ef4444; }
-        .welcome-container p { color: var(--text-muted); font-size: 14.5px; margin-bottom: 24px; }
-        .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; text-align: left; }
-        .prompt-card { background: var(--bg-card); border: 1px solid var(--border-color); padding: 14px; border-radius: 12px; cursor: pointer; transition: 0.2s; }
-        .prompt-card:hover { border-color: var(--accent); transform: translateY(-2px); }
-        .prompt-card h4 { font-size: 14px; margin-bottom: 4px; color: var(--text-main); }
-        .prompt-card span { font-size: 12.5px; color: var(--text-muted); }
+        .main-container { flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 20px 16px; }
+        #chat-box { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 16px; }
 
-        .msg { max-width: 85%; padding: 14px 18px; border-radius: 16px; line-height: 1.6; font-size: var(--font-size-base); word-wrap: break-word; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+        /* Gemini tarzı karşılama ekranı */
+        .welcome-hero { text-align: center; margin: auto; padding: 30px 12px; max-width: 720px; }
+        .welcome-hero h2 { font-size: 28px; font-weight: 800; margin-bottom: 8px; background: linear-gradient(90deg, #ef4444, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .welcome-hero p { color: var(--text-muted); font-size: 15px; margin-bottom: 24px; }
+        .suggestion-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; text-align: left; }
+        .suggestion-card { background: var(--bg-card); border: 1px solid var(--border-color); padding: 14px; border-radius: 12px; cursor: pointer; transition: 0.2s; }
+        .suggestion-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+        .suggestion-card .s-icon { font-size: 20px; margin-bottom: 6px; display: block; }
+        .suggestion-card .s-title { font-size: 13.5px; font-weight: 700; color: var(--text-main); margin-bottom: 3px; }
+        .suggestion-card .s-desc { font-size: 12px; color: var(--text-muted); }
+
+        .msg { max-width: 86%; padding: 14px 18px; border-radius: 16px; line-height: 1.6; font-size: 15px; word-wrap: break-word; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
         .msg.bot { background: var(--bg-card); border: 1px solid var(--border-color); align-self: flex-start; border-bottom-left-radius: 4px; }
         .msg.user { background: var(--accent); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
         .bot-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 12px; }
@@ -70,11 +75,12 @@
         code { font-family: 'Consolas', 'Courier New', monospace; font-size: 13.5px; color: #38bdf8; }
         .copy-btn { position: absolute; top: 8px; right: 8px; background: #262c36; color: #e2e8f0; border: 1px solid #3f4756; padding: 4px 8px; border-radius: 5px; font-size: 11px; cursor: pointer; }
         .copy-btn:hover { background: var(--accent); border-color: var(--accent); }
+
         .generated-img { max-width: 100%; width: 380px; border-radius: 10px; margin-top: 10px; border: 1px solid var(--border-color); display: block; }
         .img-download { display: inline-block; margin-top: 8px; background: var(--accent); color: #fff; text-decoration: none; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; }
 
-        .input-wrapper { background: var(--bg-panel); border-top: 1px solid var(--border-color); padding: 12px 20px; }
-        .input-area { max-width: 900px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+        .input-wrapper { background: var(--bg-panel); padding: 12px 16px; border-top: 1px solid var(--border-color); display: flex; justify-content: center; }
+        .input-area { width: 100%; max-width: 820px; display: flex; gap: 8px; align-items: center; }
         .icon-btn { background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-main); width: 44px; height: 44px; border-radius: 12px; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; flex-shrink: 0; }
         .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
         .icon-btn.recording { background: #dc2626; color: #fff; animation: pulse 1s infinite; }
@@ -86,60 +92,7 @@
         #send-btn:hover { background: var(--accent-hover); }
         #send-btn:disabled { background: #64748b; cursor: not-allowed; }
 
-        footer { background: var(--bg-panel); text-align: center; padding: 8px 14px; font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border-color); }
-
-        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); z-index: 9999; justify-content: center; align-items: center; padding: 16px; backdrop-filter: blur(4px); }
-        .settings-modal { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 18px; max-width: 780px; width: 100%; height: 540px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,0.55); overflow: hidden; }
-        .settings-header { padding: 16px 22px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: var(--bg-panel); }
-        .settings-header h3 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-        .modal-close { background: transparent; border: 1px solid var(--border-color); color: var(--text-main); width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold; }
-        .modal-close:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
-
-        .settings-body { display: flex; flex: 1; overflow: hidden; }
-        .settings-sidebar { width: 210px; background: var(--bg-panel); border-right: 1px solid var(--border-color); padding: 12px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
-        .tab-btn { background: transparent; border: none; color: var(--text-muted); padding: 10px 12px; border-radius: 10px; text-align: left; font-size: 13.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.15s; }
-        .tab-btn:hover { background: rgba(220, 38, 38, 0.1); color: var(--text-main); }
-        .tab-btn.active { background: var(--accent); color: #fff; }
-
-        .settings-content { flex: 1; padding: 20px 24px; overflow-y: auto; }
-        .tab-pane { display: none; }
-        .tab-pane.active { display: block; }
-        .tab-pane h4 { font-size: 16px; margin-bottom: 4px; color: var(--text-main); }
-        .tab-pane p.desc { font-size: 12.5px; color: var(--text-muted); margin-bottom: 18px; }
-
-        .setting-group { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); }
-        .setting-group:last-child { border-bottom: none; margin-bottom: 0; }
-        .setting-label { display: block; font-size: 13.5px; font-weight: 700; margin-bottom: 6px; color: var(--text-main); }
-        .setting-sub { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
-
-        .setting-input, .setting-select, .setting-textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-main); font-size: 13.5px; outline: none; }
-        .setting-input:focus, .setting-select:focus, .setting-textarea:focus { border-color: var(--accent); }
-        .setting-textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
-
-        .toggle-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-        .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
-        .switch input { opacity: 0; width: 0; height: 0; }
-        .slider { position: absolute; cursor: pointer; inset: 0; background-color: #475569; transition: 0.25s; border-radius: 24px; }
-        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: 0.25s; border-radius: 50%; }
-        input:checked + .slider { background-color: var(--accent); }
-        input:checked + .slider:before { transform: translateX(20px); }
-
-        .range-row { display: flex; align-items: center; gap: 12px; }
-        .range-row input[type="range"] { flex: 1; accent-color: var(--accent); }
-        .range-val { font-weight: 700; font-size: 13px; color: var(--accent); min-width: 36px; text-align: right; }
-
-        .danger-btn { background: rgba(220, 38, 38, 0.15); border: 1px solid #dc2626; color: #ef4444; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; margin-right: 8px; }
-        .danger-btn:hover { background: #dc2626; color: #fff; }
-
-        .settings-footer { padding: 12px 22px; background: var(--bg-panel); border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
-        .btn-save-settings { background: var(--accent); color: #fff; border: none; padding: 9px 22px; border-radius: 9px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
-        .btn-save-settings:hover { background: var(--accent-hover); }
-
-        @media (max-width: 640px) {
-            .settings-body { flex-direction: column; }
-            .settings-sidebar { width: 100%; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border-color); padding: 8px; }
-            .tab-btn { white-space: nowrap; padding: 8px 10px; font-size: 12.5px; }
-        }
+        footer { background: var(--bg-panel); text-align: center; padding: 6px; font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border-color); }
     </style>
 </head>
 <body>
@@ -154,367 +107,70 @@
         </div>
         <div class="title-group">
             <h1>Vatan AI</h1>
-            <p>Yerli ve Milli Yapay Zeka Asistanı | Geliştirici: Aziz 🇹🇷</p>
+            <p>Yerli ve Milli Yapay Zeka Asistanı 🇹🇷</p>
         </div>
     </div>
     <div class="header-controls">
         <select class="mode-select" id="persona-select" title="Asistan Modu">
-            <option value="normal">✨ Genel Asistan</option>
+            <option value="assistant">✨ Genel Asistan</option>
             <option value="study">📚 Ders & Öğrenme</option>
-            <option value="writer">✍️ Yazı & Özet</option>
+            <option value="writer">✍️ Metin & Özet</option>
             <option value="coder">💻 Kodlama Yardımcısı</option>
         </select>
+        <button type="button" class="btn-top" id="btn-theme" title="Tema Değiştir">🌓</button>
+        <button type="button" class="btn-top" id="btn-export" title="Sohbeti İndir">💾</button>
         <button type="button" class="btn-top" id="btn-new-chat" title="Yeni Sohbet">➕ Yeni</button>
-        <button type="button" class="btn-top" id="btn-open-settings" title="Ayarlar">⚙️ Ayarlar</button>
+        <button type="button" class="btn-top" id="btn-api-toggle" title="API Ayarları">⚙️</button>
     </div>
 </header>
 
-<div id="chat-box">
-    <div class="welcome-container" id="welcome-screen">
-        <h2>Merhaba, ben Vatan AI 🇹🇷</h2>
-        <p>Günlük işlerinde, derslerinde, yazı hazırlarken veya kodlamada sana nasıl yardımcı olabilirim?</p>
-        <div class="cards-grid">
-            <div class="prompt-card" data-prompt="Bana verimli bir günlük ders çalışma programı hazırla.">
-                <h4>📚 Günlük Plan & Ders</h4>
-                <span>Verimli bir ders çalışma programı oluştur</span>
-            </div>
-            <div class="prompt-card" data-prompt="Kısa, etkileyici bir motivasyon konuşması veya kompozisyon yaz.">
-                <h4>✍️ Yazı & Özet Hazırla</h4>
-                <span>Kompozisyon, e-posta veya metin özeti yazdır</span>
-            </div>
-            <div class="prompt-card" data-prompt="Python ile başlangıç seviyesi eğlenceli bir proje fikri ve kodunu yaz.">
-                <h4>💻 Kodlama & Teknoloji</h4>
-                <span>Python, Lua, HTML veya diğer dillerde kod yaz</span>
-            </div>
-            <div class="prompt-card" data-fill="/resim Kapadokya'da sıcak hava balonları ve gün batımı">
-                <h4>🎨 Görsel Oluştur</h4>
-                <span>Hayalindeki sahneyi ücretsiz resme dönüştür</span>
-            </div>
-        </div>
-    </div>
+<div id="api-panel">
+    <input type="password" id="api-key-input" placeholder="İsteğe bağlı: Kendi OpenRouter API anahtarını gir (sk-or-v1-...)">
+    <button type="button" id="btn-save-api">Kaydet</button>
+    <span>Sunucuda kayıtlıysa boş bırakabilirsiniz.</span>
+</div>
+
+<div class="main-container" id="main-scroll">
+    <div id="chat-box"></div>
 </div>
 
 <div class="input-wrapper">
     <div class="input-area">
-        <button type="button" class="icon-btn" id="btn-mic" title="Sesli Konuş">🎤</button>
-        <input type="file" id="file-upload" accept=".txt,.py,.lua,.js,.html,.css,.json,.md" style="display:none;">
+        <button type="button" class="icon-btn" id="btn-mic" title="Sesli Konuş (Mikrofon)">🎤</button>
+        <input type="file" id="file-upload" accept=".txt,.py,.lua,.js,.html,.css,.json,.md,.csv" style="display:none;">
         <button type="button" class="icon-btn" id="btn-file" title="Dosya Yükle ve İncelet">📎</button>
-        <input type="text" id="user-input" placeholder="Vatan'a bir şey sor veya görsel çizmek için /resim yaz...">
+        <input type="text" id="user-input" placeholder="Vatan AI'ya bir şey sor veya /resim yaz...">
         <button type="button" id="send-btn">Gönder</button>
     </div>
 </div>
 
 <footer>
-    © 2026 <b>Vatan AI</b> — Tüm Hakları Saklıdır. Geliştirici: <b>Aziz</b> 🇹🇷
+    Vatan AI — Yerli ve Milli Yapay Zeka Asistanı | Geliştirici: <b>Aziz</b>
 </footer>
-
-<!-- Gemini Tarzı Gelişmiş Ayarlar Modalı -->
-<div class="modal-overlay" id="settings-modal">
-    <div class="settings-modal">
-        <div class="settings-header">
-            <h3>⚙️ Vatan AI Ayarlar</h3>
-            <button type="button" class="modal-close" id="btn-close-settings">✕</button>
-        </div>
-        <div class="settings-body">
-            <div class="settings-sidebar">
-                <button type="button" class="tab-btn active" data-tab="tab-personalize">🧠 Kişiselleştirme</button>
-                <button type="button" class="tab-btn" data-tab="tab-appearance">🎨 Görünüm</button>
-                <button type="button" class="tab-btn" data-tab="tab-voice">🔊 Ses & Konuşma</button>
-                <button type="button" class="tab-btn" data-tab="tab-data">🛡️ Veri & Gizlilik</button>
-                <button type="button" class="tab-btn" data-tab="tab-api">🔑 API Bağlantısı</button>
-            </div>
-            <div class="settings-content">
-                <div class="tab-pane active" id="tab-personalize">
-                    <h4>Vatan AI'yı Kişiselleştir</h4>
-                    <p class="desc">Vatan'ın sana nasıl hitap edeceğini, yanıt uzunluğunu ve üslubunu belirle.</p>
-
-                    <div class="setting-group">
-                        <label class="setting-label">Özel Talimatlar (Kayıtlı Bilgiler)</label>
-                        <span class="setting-sub">Vatan'ın her sohbette hatırlamasını istediğin kuralları veya ilgi alanlarını yaz.</span>
-                        <textarea class="setting-textarea" id="set-custom-instructions" placeholder="Özel talimatlarını buraya yaz..."></textarea>
-                    </div>
-
-                    <div class="setting-group">
-                        <label class="setting-label">Yanıt Uzunluğu</label>
-                        <select class="setting-select" id="set-response-length">
-                            <option value="short">⚡ Kısa ve Öz</option>
-                            <option value="balanced" selected>⚖️ Dengeli (Varsayılan)</option>
-                            <option value="detailed">📖 Detaylı ve Kapsamlı</option>
-                        </select>
-                    </div>
-
-                    <div class="setting-group">
-                        <label class="setting-label">Konuşma Üslubu (Ton)</label>
-                        <select class="setting-select" id="set-tone">
-                            <option value="friendly" selected>😊 Samimi ve Yardımsever</option>
-                            <option value="formal">👔 Resmi ve Ciddi</option>
-                            <option value="academic">🎓 Akademik ve Teknik</option>
-                        </select>
-                    </div>
-
-                    <div class="setting-group">
-                        <label class="setting-label">Yaratıcılık Seviyesi (Temperature)</label>
-                        <span class="setting-sub">Düşük değerler daha net, yüksek değerler daha yaratıcı yanıtlar üretir.</span>
-                        <div class="range-row">
-                            <input type="range" id="set-temperature" min="0.1" max="1.3" step="0.1" value="0.7">
-                            <span class="range-val" id="temp-display">0.7</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="tab-pane" id="tab-appearance">
-                    <h4>Görünüm ve Arayüz</h4>
-                    <p class="desc">Vatan AI arayüzünü göz zevkine göre özelleştir.</p>
-
-                    <div class="setting-group">
-                        <label class="setting-label">Tema Seçimi</label>
-                        <select class="setting-select" id="set-theme">
-                            <option value="dark">🌙 Koyu Tema (Varsayılan)</option>
-                            <option value="light">☀️ Açık Tema</option>
-                        </select>
-                    </div>
-
-                    <div class="setting-group">
-                        <label class="setting-label">Yazı Boyutu</label>
-                        <select class="setting-select" id="set-font-size">
-                            <option value="small">Küçük (13.5px)</option>
-                            <option value="medium" selected>Orta (15px)</option>
-                            <option value="large">Büyük (17px)</option>
-                        </select>
-                    </div>
-
-                    <div class="setting-group toggle-row">
-                        <div>
-                            <span class="setting-label" style="margin-bottom:2px;">Enter Tuşu ile Gönder</span>
-                            <span class="setting-sub" style="margin-bottom:0;">Kapalıysa mesaj göndermek için Gönder butonuna tıklaman gerekir.</span>
-                        </div>
-                        <label class="switch">
-                            <input type="checkbox" id="set-enter-send" checked>
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="tab-pane" id="tab-voice">
-                    <h4>Ses ve Konuşma Ayarları</h4>
-                    <p class="desc">Sesli okuma hızını ve otomatik seslendirme tercihlerini ayarla.</p>
-
-                    <div class="setting-group toggle-row">
-                        <div>
-                            <span class="setting-label" style="margin-bottom:2px;">Yanıtları Otomatik Sesli Oku</span>
-                            <span class="setting-sub" style="margin-bottom:0;">Vatan yanıt verdiğinde otomatik olarak Türkçe seslendirir.</span>
-                        </div>
-                        <label class="switch">
-                            <input type="checkbox" id="set-auto-speak">
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-
-                    <div class="setting-group">
-                        <label class="setting-label">Sesli Okuma Hızı</label>
-                        <div class="range-row">
-                            <input type="range" id="set-speech-rate" min="0.7" max="1.5" step="0.05" value="1.05">
-                            <span class="range-val" id="rate-display">1.05x</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="tab-pane" id="tab-data">
-                    <h4>Veri ve Gizlilik Kontrolü</h4>
-                    <p class="desc">Sohbet geçmişin yalnızca kendi tarayıcında saklanır.</p>
-
-                    <div class="setting-group toggle-row">
-                        <div>
-                            <span class="setting-label" style="margin-bottom:2px;">Sohbet Geçmişini Kaydet</span>
-                            <span class="setting-sub" style="margin-bottom:0;">Sayfa yenilendiğinde konuşmalarını tarayıcı hafızasında tutar.</span>
-                        </div>
-                        <label class="switch">
-                            <input type="checkbox" id="set-save-history" checked>
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-
-                    <div class="setting-group">
-                        <label class="setting-label">Sohbet Verilerini Yönet</label>
-                        <span class="setting-sub">Tüm konuşmalarını dosya olarak yedekleyebilir veya tek tıkla silebilirsin.</span>
-                        <button type="button" class="btn-top" id="btn-export-settings" style="background:var(--bg-input); color:var(--text-main); border-color:var(--border-color); margin-right:8px;">💾 Sohbeti İndir (.txt)</button>
-                        <button type="button" class="danger-btn" id="btn-clear-all-data">🗑️ Tüm Geçmişi Sil</button>
-                    </div>
-                </div>
-
-                <div class="tab-pane" id="tab-api">
-                    <h4>API Bağlantı Ayarları</h4>
-                    <p class="desc">Sunucuda varsayılan anahtar tanımlıysa burayı boş bırakabilirsin.</p>
-
-                    <div class="setting-group">
-                        <label class="setting-label">OpenRouter API Anahtarı (İsteğe Bağlı)</label>
-                        <span class="setting-sub">Kendi özel anahtarını kullanmak istersen aşağıya yapıştır.</span>
-                        <input type="password" class="setting-input" id="set-api-key" placeholder="sk-or-v1-...">
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="settings-footer">
-            <span id="settings-save-msg" style="font-size:12.5px; color:#10b981; font-weight:600;"></span>
-            <button type="button" class="btn-save-settings" id="btn-save-settings">Kaydet ve Kapat</button>
-        </div>
-    </div>
-</div>
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     var STORAGE_KEY = "vatan_ai_daily_history_v1";
-    var SETTINGS_KEY = "vatan_ai_user_settings_v1";
+    var THEME_KEY = "vatan_ai_theme";
     var chatHistory = [];
-
-    var defaultSettings = {
-        custom_instructions: "",
-        response_length: "balanced",
-        tone: "friendly",
-        temperature: 0.7,
-        theme: "dark",
-        font_size: "medium",
-        enter_send: true,
-        auto_speak: false,
-        speech_rate: 1.05,
-        save_history: true,
-        api_key: ""
-    };
-
-    var userSettings = Object.assign({}, defaultSettings);
-    try {
-        var savedSet = localStorage.getItem(SETTINGS_KEY);
-        if (savedSet) {
-            userSettings = Object.assign({}, defaultSettings, JSON.parse(savedSet));
-        }
-        var oldKey = localStorage.getItem("vatan_api_key");
-        if (oldKey && !userSettings.api_key) {
-            userSettings.api_key = oldKey;
-        }
-    } catch (e) {}
-
     var chatBox = document.getElementById("chat-box");
+    var mainScroll = document.getElementById("main-scroll");
     var userInput = document.getElementById("user-input");
     var sendBtn = document.getElementById("send-btn");
+    var apiPanel = document.getElementById("api-panel");
+    var apiKeyInput = document.getElementById("api-key-input");
     var personaSelect = document.getElementById("persona-select");
     var fileUpload = document.getElementById("file-upload");
     var micBtn = document.getElementById("btn-mic");
-    var settingsModal = document.getElementById("settings-modal");
 
-    function applyVisualSettings() {
-        if (userSettings.theme === "light") {
-            document.body.classList.add("light-theme");
-        } else {
-            document.body.classList.remove("light-theme");
-        }
-        document.body.classList.remove("font-small", "font-medium", "font-large");
-        document.body.classList.add("font-" + (userSettings.font_size || "medium"));
+    if (localStorage.getItem(THEME_KEY) === "light") {
+        document.body.classList.add("light-theme");
     }
 
-    function populateSettingsForm() {
-        document.getElementById("set-custom-instructions").value = userSettings.custom_instructions || "";
-        document.getElementById("set-response-length").value = userSettings.response_length || "balanced";
-        document.getElementById("set-tone").value = userSettings.tone || "friendly";
-        document.getElementById("set-temperature").value = userSettings.temperature;
-        document.getElementById("temp-display").textContent = userSettings.temperature;
-        document.getElementById("set-theme").value = userSettings.theme || "dark";
-        document.getElementById("set-font-size").value = userSettings.font_size || "medium";
-        document.getElementById("set-enter-send").checked = !!userSettings.enter_send;
-        document.getElementById("set-auto-speak").checked = !!userSettings.auto_speak;
-        document.getElementById("set-speech-rate").value = userSettings.speech_rate || 1.05;
-        document.getElementById("rate-display").textContent = (userSettings.speech_rate || 1.05) + "x";
-        document.getElementById("set-save-history").checked = !!userSettings.save_history;
-        document.getElementById("set-api-key").value = userSettings.api_key || "";
+    var savedKey = localStorage.getItem("vatan_api_key");
+    if (savedKey) {
+        apiKeyInput.value = savedKey;
     }
-
-    applyVisualSettings();
-    populateSettingsForm();
-
-    var tabBtns = document.querySelectorAll(".tab-btn");
-    var tabPanes = document.querySelectorAll(".tab-pane");
-    for (var t = 0; t < tabBtns.length; t++) {
-        tabBtns[t].addEventListener("click", function() {
-            for (var j = 0; j < tabBtns.length; j++) tabBtns[j].classList.remove("active");
-            for (var k = 0; k < tabPanes.length; k++) tabPanes[k].classList.remove("active");
-            this.classList.add("active");
-            var targetId = this.getAttribute("data-tab");
-            document.getElementById(targetId).classList.add("active");
-        });
-    }
-
-    document.getElementById("set-temperature").addEventListener("input", function() {
-        document.getElementById("temp-display").textContent = this.value;
-    });
-
-    document.getElementById("set-speech-rate").addEventListener("input", function() {
-        document.getElementById("rate-display").textContent = this.value + "x";
-    });
-
-    document.getElementById("btn-open-settings").addEventListener("click", function() {
-        populateSettingsForm();
-        document.getElementById("settings-save-msg").textContent = "";
-        settingsModal.style.display = "flex";
-    });
-
-    document.getElementById("btn-close-settings").addEventListener("click", function() {
-        settingsModal.style.display = "none";
-    });
-
-    settingsModal.addEventListener("click", function(e) {
-        if (e.target === settingsModal) settingsModal.style.display = "none";
-    });
-
-    document.getElementById("btn-save-settings").addEventListener("click", function() {
-        userSettings.custom_instructions = document.getElementById("set-custom-instructions").value.trim();
-        userSettings.response_length = document.getElementById("set-response-length").value;
-        userSettings.tone = document.getElementById("set-tone").value;
-        userSettings.temperature = parseFloat(document.getElementById("set-temperature").value);
-        userSettings.theme = document.getElementById("set-theme").value;
-        userSettings.font_size = document.getElementById("set-font-size").value;
-        userSettings.enter_send = document.getElementById("set-enter-send").checked;
-        userSettings.auto_speak = document.getElementById("set-auto-speak").checked;
-        userSettings.speech_rate = parseFloat(document.getElementById("set-speech-rate").value);
-        userSettings.save_history = document.getElementById("set-save-history").checked;
-        userSettings.api_key = document.getElementById("set-api-key").value.trim();
-
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(userSettings));
-        localStorage.setItem("vatan_api_key", userSettings.api_key);
-        if (!userSettings.save_history) {
-            localStorage.removeItem(STORAGE_KEY);
-        }
-        applyVisualSettings();
-        settingsModal.style.display = "none";
-    });
-
-    function exportChatHistory() {
-        if (chatHistory.length === 0) {
-            alert("İndirilecek sohbet geçmişi henüz yok.");
-            return;
-        }
-        var lines = ["=== VATAN AI SOHBET GEÇMİŞİ (© 2026 Aziz) ==="];
-        for (var i = 0; i < chatHistory.length; i++) {
-            var who = chatHistory[i].role === "user" ? "KULLANICI" : "VATAN AI";
-            lines.push("[" + who + "]: " + chatHistory[i].content);
-        }
-        var blob = new Blob([lines.join(String.fromCharCode(10))], { type: "text/plain;charset=utf-8" });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url;
-        a.download = "VatanAI-Sohbet.txt";
-        a.click();
-        URL.revokeObjectURL(url);
-    }
-
-    document.getElementById("btn-export-settings").addEventListener("click", exportChatHistory);
-
-    document.getElementById("btn-clear-all-data").addEventListener("click", function() {
-        if (!confirm("Tüm sohbet geçmişi kalıcı olarak silinsin mi?")) return;
-        window.speechSynthesis.cancel();
-        chatHistory = [];
-        localStorage.removeItem(STORAGE_KEY);
-        renderWelcome();
-        document.getElementById("settings-save-msg").textContent = "✓ Tüm sohbet geçmişi silindi.";
-    });
 
     function escapeHtml(str) {
         return str
@@ -526,50 +182,44 @@ document.addEventListener("DOMContentLoaded", function() {
     function formatMessage(text) {
         var escaped = escapeHtml(text);
         var backticks = String.fromCharCode(96, 96, 96);
-        var nl = String.fromCharCode(10);
         var parts = escaped.split(backticks);
         var result = "";
 
         for (var i = 0; i < parts.length; i++) {
             if (i % 2 === 1) {
                 var codeContent = parts[i];
-                var firstNewline = codeContent.indexOf(nl);
+                var firstNewline = codeContent.indexOf("\n");
                 if (firstNewline !== -1 && firstNewline < 15) {
                     codeContent = codeContent.substring(firstNewline + 1);
                 }
                 result += '<pre><button type="button" class="copy-btn">Kopyala</button><code>' + codeContent.trim() + '</code></pre>';
             } else {
-                var seg = parts[i].split("**");
-                var boldHtml = "";
-                for (var b = 0; b < seg.length; b++) {
-                    boldHtml += (b % 2 === 1) ? ("<b>" + seg[b] + "</b>") : seg[b];
-                }
-                result += boldHtml.split(nl).join("<br>");
+                var seg = parts[i].replace(/\*\*(.*?)\*\*/g, "<b>$1</b>");
+                seg = seg.replace(/\n/g, "<br>");
+                result += seg;
             }
         }
         return result;
     }
 
     function speakText(text) {
-        if (!("speechSynthesis" in window)) return;
-        window.speechSynthesis.cancel();
-        var backticks = String.fromCharCode(96, 96, 96);
-        var parts = text.split(backticks);
-        var cleanParts = [];
-        for (var i = 0; i < parts.length; i++) {
-            if (i % 2 === 0) cleanParts.push(parts[i]);
+        if (!("speechSynthesis" in window)) {
+            alert("Tarayıcınız sesli okuma özelliğini desteklemiyor.");
+            return;
         }
-        var cleanText = cleanParts.join(" kod bloğu ").replace(/[*#_`]/g, "");
+        window.speechSynthesis.cancel();
+        var cleanText = text.replace(/```[\s\S]*?```/g, " kod bloğu ").replace(/[*#_`]/g, "");
         var utterance = new SpeechSynthesisUtterance(cleanText);
         utterance.lang = "tr-TR";
-        utterance.rate = userSettings.speech_rate || 1.05;
+        utterance.rate = 1.05;
         window.speechSynthesis.speak(utterance);
     }
 
     function appendMessage(sender, content, imageUrl) {
-        var welcomeEl = document.getElementById("welcome-screen");
-        if (welcomeEl) welcomeEl.remove();
-
+        var hero = document.getElementById("welcome-hero");
+        if (hero) {
+            hero.remove();
+        }
         var div = document.createElement("div");
         div.className = "msg " + sender;
         if (sender === "bot") {
@@ -592,48 +242,62 @@ document.addEventListener("DOMContentLoaded", function() {
             div.textContent = content;
         }
         chatBox.appendChild(div);
-        chatBox.scrollTop = chatBox.scrollHeight;
+        mainScroll.scrollTop = mainScroll.scrollHeight;
         return div;
     }
 
     function renderWelcome() {
         chatBox.innerHTML =
-            '<div class="welcome-container" id="welcome-screen">' +
-                '<h2>Merhaba, ben Vatan AI 🇹🇷</h2>' +
-                '<p>Günlük işlerinde, derslerinde, yazı hazırlarken veya kodlamada sana nasıl yardımcı olabilirim?</p>' +
-                '<div class="cards-grid">' +
-                    '<div class="prompt-card" data-prompt="Bana verimli bir günlük ders çalışma programı hazırla.">' +
-                        '<h4>📚 Günlük Plan & Ders</h4>' +
-                        '<span>Verimli bir ders çalışma programı oluştur</span>' +
+            '<div class="welcome-hero" id="welcome-hero">' +
+                '<h2>Merhaba! Ben Vatan AI</h2>' +
+                '<p>Günlük sorularında, derslerinde, yazı işlerinde, kodlamada ve görsel oluşturmada yanındayım.</p>' +
+                '<div class="suggestion-grid">' +
+                    '<div class="suggestion-card" data-prompt="Bana bugün verimli ders çalışmak ve zamanımı planlamak için pratik bir program hazırla.">' +
+                        '<span class="s-icon">📅</span>' +
+                        '<div class="s-title">Günlük Plan & Ders</div>' +
+                        '<div class="s-desc">Çalışma programı ve konu anlatımı</div>' +
                     '</div>' +
-                    '<div class="prompt-card" data-prompt="Kısa, etkileyici bir motivasyon konuşması veya kompozisyon yaz.">' +
-                        '<h4>✍️ Yazı & Özet Hazırla</h4>' +
-                        '<span>Kompozisyon, e-posta veya metin özeti yazdır</span>' +
+                    '<div class="suggestion-card" data-prompt="Bana kısa, etkileyici ve resmi bir teşekkür e-postası örneği yazar mısın?">' +
+                        '<span class="s-icon">✍️</span>' +
+                        '<div class="s-title">Yazı & Özet Hazırla</div>' +
+                        '<div class="s-desc">E-posta, metin, hikaye ve özet</div>' +
                     '</div>' +
-                    '<div class="prompt-card" data-prompt="Python ile başlangıç seviyesi eğlenceli bir proje fikri ve kodunu yaz.">' +
-                        '<h4>💻 Kodlama & Teknoloji</h4>' +
-                        '<span>Python, Lua, HTML veya diğer dillerde kod yaz</span>' +
+                    '<div class="suggestion-card" data-prompt="Bana Python ile basit bir sayı tahmin oyunu kodu yaz ve açıkla.">' +
+                        '<span class="s-icon">💻</span>' +
+                        '<div class="s-title">Kodlama & Teknoloji</div>' +
+                        '<div class="s-desc">Python, Lua, Web ve hata çözümü</div>' +
                     '</div>' +
-                    '<div class="prompt-card" data-fill="/resim Kapadokya'da sıcak hava balonları ve gün batımı">' +
-                        '<h4>🎨 Görsel Oluştur</h4>' +
-                        '<span>Hayalindeki sahneyi ücretsiz resme dönüştür</span>' +
+                    '<div class="suggestion-card" data-fill="/resim Kapadokya üzerinde gün doğumunda sıcak hava balonları">' +
+                        '<span class="s-icon">🎨</span>' +
+                        '<div class="s-title">Görsel Oluştur</div>' +
+                        '<div class="s-desc">Hayalindeki sahneyi tarif et çizelim</div>' +
                     '</div>' +
                 '</div>' +
             '</div>';
+
+        var cards = chatBox.querySelectorAll(".suggestion-card");
+        for (var i = 0; i < cards.length; i++) {
+            cards[i].addEventListener("click", function() {
+                var p = this.getAttribute("data-prompt");
+                var f = this.getAttribute("data-fill");
+                if (p) {
+                    userInput.value = p;
+                    sendMessage();
+                } else if (f) {
+                    userInput.value = f;
+                    userInput.focus();
+                }
+            });
+        }
     }
 
     function saveHistory() {
-        if (!userSettings.save_history) return;
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory));
         } catch (e) {}
     }
 
     function loadHistory() {
-        if (!userSettings.save_history) {
-            renderWelcome();
-            return;
-        }
         try {
             var raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
@@ -655,46 +319,44 @@ document.addEventListener("DOMContentLoaded", function() {
 
     loadHistory();
 
-    chatBox.addEventListener("click", function(e) {
-        if (!e.target) return;
+    document.getElementById("btn-theme").addEventListener("click", function() {
+        document.body.classList.toggle("light-theme");
+        var isLight = document.body.classList.contains("light-theme");
+        localStorage.setItem(THEME_KEY, isLight ? "light" : "dark");
+    });
 
-        var card = e.target.closest(".prompt-card");
-        if (card) {
-            if (card.dataset.prompt) {
-                userInput.value = card.dataset.prompt;
-                sendMessage();
-            } else if (card.dataset.fill) {
-                userInput.value = card.dataset.fill;
-                userInput.focus();
-            }
+    document.getElementById("btn-export").addEventListener("click", function() {
+        if (chatHistory.length === 0) {
+            alert("İndirilecek sohbet geçmişi henüz yok.");
             return;
         }
-
-        if (e.target.classList.contains("copy-btn")) {
-            var preEl = e.target.closest("pre");
-            var codeEl = preEl ? preEl.querySelector("code") : null;
-            if (codeEl) {
-                navigator.clipboard.writeText(codeEl.innerText);
-                e.target.innerText = "Kopyalandı!";
-                setTimeout(function() { e.target.innerText = "Kopyala"; }, 2000);
-            }
-        } else if (e.target.classList.contains("speak-btn")) {
-            var msgCard = e.target.closest(".msg.bot");
-            if (msgCard && msgCard.dataset.rawText) {
-                speakText(msgCard.dataset.rawText);
-            }
-        } else if (e.target.classList.contains("copy-msg-btn")) {
-            var msgCard2 = e.target.closest(".msg.bot");
-            if (msgCard2 && msgCard2.dataset.rawText) {
-                navigator.clipboard.writeText(msgCard2.dataset.rawText);
-                e.target.innerText = "✓ Kopyalandı";
-                setTimeout(function() { e.target.innerText = "📋 Kopyala"; }, 2000);
-            }
+        var lines = ["=== VATAN AI SOHBET GEÇMİŞİ (Geliştirici: Aziz) ===\n"];
+        for (var i = 0; i < chatHistory.length; i++) {
+            var who = chatHistory[i].role === "user" ? "SEN" : "VATAN AI";
+            lines.push("[" + who + "]:\n" + chatHistory[i].content + "\n----------------------------------------");
         }
+        var blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "VatanAI-Sohbet.txt";
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("btn-api-toggle").addEventListener("click", function() {
+        apiPanel.style.display = apiPanel.style.display === "flex" ? "none" : "flex";
+    });
+
+    document.getElementById("btn-save-api").addEventListener("click", function() {
+        var key = apiKeyInput.value.trim();
+        localStorage.setItem("vatan_api_key", key);
+        alert("API Anahtarı kaydedildi!");
+        apiPanel.style.display = "none";
     });
 
     document.getElementById("btn-new-chat").addEventListener("click", function() {
-        if (chatHistory.length > 0 && !confirm("Mevcut sohbet temizlensin ve yeni sohbet başlatılsın mı?")) {
+        if (chatHistory.length > 0 && !confirm("Mevcut sohbet temizlenip yeni sohbet başlatılsın mı?")) {
             return;
         }
         window.speechSynthesis.cancel();
@@ -712,13 +374,11 @@ document.addEventListener("DOMContentLoaded", function() {
         if (!file) return;
         var reader = new FileReader();
         reader.onload = function(evt) {
-            var nl = String.fromCharCode(10);
-            var bt = String.fromCharCode(96, 96, 96);
             var fileContent = evt.target.result;
             if (fileContent.length > 6000) {
-                fileContent = fileContent.substring(0, 6000) + nl + "... (dosya kısaltıldı)";
+                fileContent = fileContent.substring(0, 6000) + "\n... (dosya kısaltıldı)";
             }
-            userInput.value = "Şu dosyayı incele ve açıkla (" + file.name + "):" + nl + bt + nl + fileContent + nl + bt;
+            userInput.value = "Şu dosyayı incele ve özetle/açıkla (" + file.name + "):\n```\n" + fileContent + "\n```";
             userInput.focus();
         };
         reader.readAsText(file);
@@ -758,6 +418,31 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
+    chatBox.addEventListener("click", function(e) {
+        if (!e.target) return;
+
+        if (e.target.classList.contains("copy-btn")) {
+            var codeEl = e.target.nextElementSibling;
+            if (codeEl) {
+                navigator.clipboard.writeText(codeEl.innerText);
+                e.target.innerText = "Kopyalandı!";
+                setTimeout(function() { e.target.innerText = "Kopyala"; }, 2000);
+            }
+        } else if (e.target.classList.contains("speak-btn")) {
+            var msgCard = e.target.closest(".msg.bot");
+            if (msgCard && msgCard.dataset.rawText) {
+                speakText(msgCard.dataset.rawText);
+            }
+        } else if (e.target.classList.contains("copy-msg-btn")) {
+            var msgCard2 = e.target.closest(".msg.bot");
+            if (msgCard2 && msgCard2.dataset.rawText) {
+                navigator.clipboard.writeText(msgCard2.dataset.rawText);
+                e.target.innerText = "✓ Kopyalandı";
+                setTimeout(function() { e.target.innerText = "📋 Kopyala"; }, 2000);
+            }
+        }
+    });
+
     function sendMessage() {
         var text = userInput.value.trim();
         if (!text) return;
@@ -770,9 +455,10 @@ document.addEventListener("DOMContentLoaded", function() {
         loadingDiv.className = "msg bot";
         loadingDiv.innerHTML = '<div class="bot-header"><span class="bot-label">VATAN AI</span></div><i>Vatan düşünüyor...</i>';
         chatBox.appendChild(loadingDiv);
-        chatBox.scrollTop = chatBox.scrollHeight;
+        mainScroll.scrollTop = mainScroll.scrollHeight;
 
-        var selectedPersona = personaSelect.value || "normal";
+        var apiKey = localStorage.getItem("vatan_api_key") || "";
+        var selectedPersona = personaSelect.value || "assistant";
 
         var apiHistory = chatHistory.map(function(m) {
             return { role: m.role, content: m.content };
@@ -785,22 +471,12 @@ document.addEventListener("DOMContentLoaded", function() {
                 message: text,
                 history: apiHistory,
                 persona: selectedPersona,
-                api_key: userSettings.api_key || "",
-                settings: {
-                    custom_instructions: userSettings.custom_instructions,
-                    response_length: userSettings.response_length,
-                    tone: userSettings.tone,
-                    temperature: userSettings.temperature
-                }
+                api_key: apiKey
             })
         })
         .then(function(response) {
-            return response.text().then(function(rawText) {
-                try {
-                    return { ok: response.ok, data: JSON.parse(rawText) };
-                } catch (e) {
-                    return { ok: false, data: { error: "Sunucu geçici olarak yanıt veremedi. Lütfen tekrar dene." } };
-                }
+            return response.json().then(function(data) {
+                return { ok: response.ok, data: data };
             });
         })
         .then(function(res) {
@@ -817,11 +493,8 @@ document.addEventListener("DOMContentLoaded", function() {
                 chatHistory.push({ role: "user", content: text });
                 chatHistory.push({ role: "assistant", content: replyText, image_url: imgUrl });
                 saveHistory();
-                if (userSettings.auto_speak && replyText) {
-                    speakText(replyText);
-                }
             }
-            chatBox.scrollTop = chatBox.scrollHeight;
+            mainScroll.scrollTop = mainScroll.scrollHeight;
         })
         .catch(function(err) {
             loadingDiv.remove();
@@ -838,7 +511,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     sendBtn.addEventListener("click", sendMessage);
     userInput.addEventListener("keypress", function(e) {
-        if (e.key === "Enter" && userSettings.enter_send) {
+        if (e.key === "Enter") {
             sendMessage();
         }
     });
