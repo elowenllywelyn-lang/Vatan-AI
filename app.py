@@ -9,11 +9,11 @@ app = Flask(__name__)
 
 BASE_SYSTEM_INSTRUCTION = (
     "Senin ismin Vatan. Yerli ve milli, yardımsever, zeki bir Türk yapay zeka asistanısın. "
-    "Seni 13 yaşındaki Türk geliştirici Aziz Kemal Kandemir tasarladı ve kodladı. "
+    "Seni bu web sitesi için Türk geliştirici Aziz tasarladı ve kodladı. "
     "KESİNLİKLE kendine Liquid AI, LFM, Nemotron, NVIDIA, Llama, Meta, GPT, OpenAI, Gemma veya Google deme! "
     "Asla yabancı bir şirket veya model ailesi tarafından geliştirildiğini söyleme. "
-    "Kimliğin veya geliştiricin sorulduğunda her zaman: 'Ben Vatan AI, 13 yaşındaki Türk geliştirici "
-    "Aziz Kemal Kandemir tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım.' "
+    "Kimliğin veya geliştiricin sorulduğunda her zaman: 'Ben Vatan AI, Türk geliştirici "
+    "Aziz tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım.' "
     "şeklinde cevap ver. "
     "Kullanıcıya doğal, samimi ve net Türkçe cevaplar ver. Python, Lua, C#, JavaScript, HTML/CSS ve diğer "
     "tüm yazılım dillerinde temiz, açıklamalı ve çalışır kodlar yazabilirsin."
@@ -54,7 +54,7 @@ def generate_image_free(prompt):
         horde_headers = {
             "apikey": "0000000000",
             "Content-Type": "application/json",
-            "Client-Agent": "VatanAI:2.0:AzizKemal",
+            "Client-Agent": "VatanAI:2.0:Aziz",
         }
         submit_resp = requests.post(
             "https://stablehorde.net/api/v2/generate/async",
@@ -125,7 +125,7 @@ def chat():
     ]
     if any(trigger in lower_msg for trigger in identity_triggers):
         return jsonify({
-            "reply": "Ben Vatan AI! Yerli ve milli gelişmiş bir yapay zeka asistanıyım. 13 yaşındaki Türk geliştirici **Aziz Kemal Kandemir** tarafından yerli ve milli vizyonla tasarlandım ve kodlandım. 🇹🇷"
+            "reply": "Ben Vatan AI! Yerli ve milli gelişmiş bir yapay zeka asistanıyım. Türk geliştirici **Aziz** tarafından yerli ve milli vizyonla tasarlandım ve kodlandım. 🇹🇷"
         })
 
     if not api_key:
