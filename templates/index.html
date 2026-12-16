@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vatan AI Pro — Yerli ve Milli Yapay Zeka</title>
+    <!-- Tarayıcı sekmesi (Favicon) için özel kırmızı-beyaz Ay-Yıldızlı Vatan AI SVG Logosu -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%23991b1b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 18 L30 48 L35 48 L49 18 L41 18 L32.5 38 L24 18 Z' fill='%23ffffff'/%3E%3Cpath d='M51 11 L52.5 15 L56.5 15 L53.3 17.4 L54.5 21.2 L51 18.8 L47.5 21.2 L48.7 17.4 L45.5 15 L49.5 15 Z' fill='%23ffffff'/%3E%3C/svg%3E">
     <style>
         :root {
@@ -42,10 +43,10 @@
         .btn-top { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); color: #fff; padding: 6px 11px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600; transition: 0.2s; }
         .btn-top:hover { background: rgba(255,255,255,0.32); }
 
-        .drawer-panel { display: none; background: var(--bg-panel); padding: 14px 20px; border-bottom: 1px solid var(--border-color); gap: 10px; align-items: center; flex-wrap: wrap; }
-        .drawer-panel input { flex: 1; min-width: 220px; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-main); }
-        .drawer-panel button { background: var(--accent); color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
-        .drawer-panel span, .drawer-panel p { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+        #api-panel { display: none; background: var(--bg-panel); padding: 12px 20px; border-bottom: 1px solid var(--border-color); gap: 10px; align-items: center; flex-wrap: wrap; }
+        #api-panel input { flex: 1; min-width: 220px; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-main); }
+        #api-panel button { background: var(--accent); color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        #api-panel span { font-size: 12px; color: var(--text-muted); }
 
         .quick-prompts { display: flex; gap: 8px; padding: 9px 18px; background: var(--bg-panel); border-bottom: 1px solid var(--border-color); overflow-x: auto; }
         .chip { background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-main); padding: 5px 12px; border-radius: 20px; font-size: 12.5px; cursor: pointer; white-space: nowrap; transition: 0.2s; }
@@ -63,13 +64,8 @@
 
         pre { background: #0b0d10; border: 1px solid #2d333f; border-radius: 8px; padding: 12px; overflow-x: auto; margin: 10px 0; position: relative; color: #e2e8f0; }
         code { font-family: 'Consolas', 'Courier New', monospace; font-size: 13.5px; color: #38bdf8; }
-        .code-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 5px; }
-        .copy-btn, .run-studio-btn { background: #262c36; color: #e2e8f0; border: 1px solid #3f4756; padding: 4px 8px; border-radius: 5px; font-size: 11px; cursor: pointer; font-weight: 600; }
+        .copy-btn { position: absolute; top: 8px; right: 8px; background: #262c36; color: #e2e8f0; border: 1px solid #3f4756; padding: 4px 8px; border-radius: 5px; font-size: 11px; cursor: pointer; }
         .copy-btn:hover { background: var(--accent); border-color: var(--accent); }
-        .run-studio-btn { background: #059669; border-color: #10b981; color: #fff; }
-        .run-studio-btn:hover { background: #047857; }
-        .mcp-status-box { margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid #10b981; color: #34d399; font-size: 12.5px; font-weight: 600; }
-
         .generated-img { max-width: 100%; width: 380px; border-radius: 10px; margin-top: 10px; border: 1px solid var(--border-color); display: block; }
         .img-download { display: inline-block; margin-top: 8px; background: var(--accent); color: #fff; text-decoration: none; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; }
 
@@ -99,47 +95,36 @@
             </svg>
         </div>
         <div class="title-group">
-            <h1>Vatan AI <span class="badge-pro">MCP PRO</span></h1>
+            <h1>Vatan AI <span class="badge-pro">PRO</span></h1>
             <p>Geliştirici: Aziz 🇹🇷</p>
         </div>
     </div>
     <div class="header-controls">
         <select class="mode-select" id="persona-select" title="Yapay Zeka Modu">
-            <option value="roblox">🎮 Roblox Studio MCP</option>
             <option value="normal">🤖 Standart Mod</option>
+            <option value="roblox">🎮 Roblox & Lua Uzmanı</option>
             <option value="coder">💻 Kıdemli Yazılımcı</option>
             <option value="teacher">📚 Öğretmen Modu</option>
         </select>
-        <button type="button" class="btn-top" id="btn-mcp-panel" title="Roblox Studio MCP Eklenti Kurulumu">🔌 Studio MCP</button>
-        <button type="button" class="btn-top" id="btn-theme" title="Tema Değiştir">🌓</button>
-        <button type="button" class="btn-top" id="btn-export" title="Sohbeti İndir">💾</button>
-        <button type="button" class="btn-top" id="btn-new-chat" title="Temizle">🗑️</button>
-        <button type="button" class="btn-top" id="btn-api-toggle" title="API Ayarları">⚙️</button>
+        <button type="button" class="btn-top" id="btn-theme" title="Tema Değiştir">🌓 Tema</button>
+        <button type="button" class="btn-top" id="btn-export" title="Sohbeti İndir">💾 İndir</button>
+        <button type="button" class="btn-top" id="btn-new-chat">🗑️ Temizle</button>
+        <button type="button" class="btn-top" id="btn-api-toggle">⚙️ API</button>
     </div>
 </header>
 
-<div id="mcp-panel" class="drawer-panel">
-    <div style="flex:1; min-width:260px;">
-        <strong style="color:#10b981;">🎮 Roblox Studio Canlı MCP Köprüsü Nasıl Kurulur?</strong>
-        <p>1. Yanındaki butondan <b>VatanAI_StudioBridge.lua</b> eklentisini indir.<br>
-        2. Roblox Studio'da <b>Plugins &gt; Plugins Folder</b> klasörünü açıp bu dosyayı içine at ve Studio'yu yeniden başlat.<br>
-        3. <b>Game Settings &gt; Security &gt; Allow HTTP Requests</b> seçeneğini aç ve üst menüden <b>Vatan AI Bağlantısı</b> butonuna tıkla!</p>
-    </div>
-    <button type="button" id="btn-download-plugin" style="background:#059669;">⬇️ Studio Eklentisini İndir (.lua)</button>
-</div>
-
-<div id="api-panel" class="drawer-panel">
+<div id="api-panel">
     <input type="password" id="api-key-input" placeholder="İsteğe bağlı: Kendi OpenRouter API anahtarını gir (sk-or-v1-...)">
     <button type="button" id="btn-save-api">Kaydet</button>
     <span>Sunucuda kayıtlıysa boş bırakabilirsiniz.</span>
 </div>
 
 <div class="quick-prompts">
-    <button type="button" class="chip" id="chip-obby">🏗️ Studio'da Obby Parkuru Yap</button>
-    <button type="button" class="chip" id="chip-house">🏠 Studio'da Ev İnşa Et</button>
-    <button type="button" class="chip" id="chip-speed">⚡ Dokununca Hız Veren Küp Ekle</button>
     <button type="button" class="chip" id="chip-python">🐍 Python Kodu</button>
+    <button type="button" class="chip" id="chip-lua">🌙 Roblox Lua Kodu</button>
+    <button type="button" class="chip" id="chip-js">🌐 Web (HTML/JS)</button>
     <button type="button" class="chip" id="chip-image">🎨 Görsel Çiz (/resim)</button>
+    <button type="button" class="chip" id="chip-dev">🇹🇷 Geliştirici Kim?</button>
 </div>
 
 <div id="chat-box"></div>
@@ -148,24 +133,23 @@
     <button type="button" class="icon-btn" id="btn-mic" title="Sesli Konuş (Mikrofon)">🎤</button>
     <input type="file" id="file-upload" accept=".txt,.py,.lua,.js,.html,.css,.json,.md" style="display:none;">
     <button type="button" class="icon-btn" id="btn-file" title="Kod veya Metin Dosyası Yükle">📎</button>
-    <input type="text" id="user-input" placeholder="Örn: Roblox Studio'da kırmızı bir araba yap veya gece modu aç...">
+    <input type="text" id="user-input" placeholder="Vatan'a bir şey sor, kod yükle veya /resim yaz...">
     <button type="button" id="send-btn">Gönder</button>
 </div>
 
 <footer>
-    Vatan AI MCP — Yerli ve Milli Yapay Zeka Asistanı | Geliştirici: <b>Aziz</b>
+    Vatan AI — Yerli ve Milli Yapay Zeka Asistanı | Geliştirici: <b>Aziz</b>
 </footer>
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    var STORAGE_KEY = "vatan_ai_chat_history_v3";
+    var STORAGE_KEY = "vatan_ai_chat_history_v2";
     var THEME_KEY = "vatan_ai_theme";
     var chatHistory = [];
     var chatBox = document.getElementById("chat-box");
     var userInput = document.getElementById("user-input");
     var sendBtn = document.getElementById("send-btn");
     var apiPanel = document.getElementById("api-panel");
-    var mcpPanel = document.getElementById("mcp-panel");
     var apiKeyInput = document.getElementById("api-key-input");
     var personaSelect = document.getElementById("persona-select");
     var fileUpload = document.getElementById("file-upload");
@@ -187,91 +171,26 @@ document.addEventListener("DOMContentLoaded", function() {
             .replace(/>/g, "&gt;");
     }
 
-    function sendCodeToRobloxStudio(luaCode, statusContainer) {
-        if (statusContainer) {
-            statusContainer.innerHTML = '<div class="mcp-status-box">⏳ Roblox Studio'ya gönderiliyor...</div>';
-        }
-        fetch("/api/roblox/push", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code: luaCode })
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-            if (!data.id) return;
-            if (statusContainer) {
-                statusContainer.innerHTML = '<div class="mcp-status-box">📡 Kuyruğa alındı, Roblox Studio eklentisi bekleniyor...</div>';
-            }
-            var attempts = 0;
-            var pollTimer = setInterval(function() {
-                attempts++;
-                fetch("/api/roblox/status/" + data.id)
-                .then(function(r) { return r.json(); })
-                .then(function(st) {
-                    if (st.done) {
-                        clearInterval(pollTimer);
-                        if (statusContainer) {
-                            var icon = st.success ? "✅" : "⚠️";
-                            statusContainer.innerHTML = '<div class="mcp-status-box">' + icon + ' Roblox Studio: ' + escapeHtml(st.message) + '</div>';
-                        }
-                    } else if (attempts >= 12) {
-                        clearInterval(pollTimer);
-                        if (statusContainer) {
-                            statusContainer.innerHTML = '<div class="mcp-status-box">💡 Komut hazır! Roblox Studio'da Vatan AI eklentisi açıksa otomatik uygulanacaktır.</div>';
-                        }
-                    }
-                });
-            }, 1500);
-        })
-        .catch(function() {});
-    }
-
-    function formatMessage(text, autoPushMcp, statusContainer) {
+    function formatMessage(text) {
         var escaped = escapeHtml(text);
         var backticks = String.fromCharCode(96, 96, 96);
         var parts = escaped.split(backticks);
         var result = "";
-        var extractedMcpCode = null;
 
         for (var i = 0; i < parts.length; i++) {
             if (i % 2 === 1) {
-                var rawBlock = parts[i];
-                var lang = "";
-                var codeContent = rawBlock;
-                var firstNewline = rawBlock.indexOf("\n");
-                if (firstNewline !== -1 && firstNewline < 20) {
-                    lang = rawBlock.substring(0, firstNewline).trim().toLowerCase();
-                    codeContent = rawBlock.substring(firstNewline + 1);
+                var codeContent = parts[i];
+                var firstNewline = codeContent.indexOf("\n");
+                if (firstNewline !== -1 && firstNewline < 15) {
+                    codeContent = codeContent.substring(firstNewline + 1);
                 }
-                var cleanCode = codeContent.trim();
-                var unescapedCode = cleanCode
-                    .replace(/&lt;/g, "<")
-                    .replace(/&gt;/g, ">")
-                    .replace(/&amp;/g, "&");
-
-                if (lang === "roblox_mcp" || lang === "lua") {
-                    extractedMcpCode = unescapedCode;
-                }
-
-                result += '<pre>' +
-                    '<div class="code-actions">' +
-                        '<button type="button" class="run-studio-btn">🎮 Studio'da Çalıştır</button>' +
-                        '<button type="button" class="copy-btn">Kopyala</button>' +
-                    '</div>' +
-                    '<code>' + cleanCode + '</code></pre>';
+                result += '<pre><button type="button" class="copy-btn">Kopyala</button><code>' + codeContent.trim() + '</code></pre>';
             } else {
                 var seg = parts[i].replace(/\*\*(.*?)\*\*/g, "<b>$1</b>");
                 seg = seg.replace(/\n/g, "<br>");
                 result += seg;
             }
         }
-
-        if (autoPushMcp && extractedMcpCode) {
-            setTimeout(function() {
-                sendCodeToRobloxStudio(extractedMcpCode, statusContainer);
-            }, 200);
-        }
-
         return result;
     }
 
@@ -288,12 +207,10 @@ document.addEventListener("DOMContentLoaded", function() {
         window.speechSynthesis.speak(utterance);
     }
 
-    function appendMessage(sender, content, imageUrl, autoPushMcp) {
+    function appendMessage(sender, content, imageUrl) {
         var div = document.createElement("div");
         div.className = "msg " + sender;
         if (sender === "bot") {
-            var statusDiv = document.createElement("div");
-            var bodyHtml = formatMessage(content, autoPushMcp, statusDiv);
             var html =
                 '<div class="bot-header">' +
                     '<span class="bot-label">VATAN AI</span>' +
@@ -302,13 +219,12 @@ document.addEventListener("DOMContentLoaded", function() {
                         '<button type="button" class="mini-btn copy-msg-btn" title="Yanıtı Kopyala">📋 Kopyala</button>' +
                     '</div>' +
                 '</div>' +
-                '<div class="bot-body">' + bodyHtml + '</div>';
+                '<div class="bot-body">' + formatMessage(content) + '</div>';
             if (imageUrl) {
                 html += '<br><img src="' + imageUrl + '" class="generated-img" alt="Vatan AI Görsel">' +
                         '<a href="' + imageUrl + '" download="vatan-ai-gorsel.png" target="_blank" class="img-download">⬇️ Görseli İndir</a>';
             }
             div.innerHTML = html;
-            div.appendChild(statusDiv);
             div.dataset.rawText = content;
         } else {
             div.textContent = content;
@@ -320,11 +236,13 @@ document.addEventListener("DOMContentLoaded", function() {
 
     function renderWelcome() {
         var welcomeText =
-            "Merhaba! Ben **Vatan AI MCP**, Türk geliştirici **Aziz** tarafından geliştirilen yerli ve milli yapay zeka asistanıyım.\n\n" +
-            "🎮 **Yeni: Roblox Studio Canlı MCP Özelliği!**\n" +
-            "• Üstteki **🔌 Studio MCP** butonundan eklentiyi indirip Roblox Studio'ya kurduğunda, bana söylediğin **haritaları, parkurları, binaları ve scriptleri** doğrudan senin sahnene otomatik inşa edebilirim!\n" +
-            "• Ayrıca **Sesli Konuşma (🎤)**, **Dosya İnceleme (📎)** ve **/resim** ile görsel oluşturma özelliklerim de aktif.";
-        appendMessage("bot", welcomeText, "", false);
+            "Merhaba! Ben **Vatan AI**, Türk geliştirici **Aziz** tarafından geliştirilen yerli ve milli yapay zeka asistanıyım.\n\n" +
+            "✨ **Neler Yapabilirim?**\n" +
+            "• **Python, Roblox Lua, HTML/JS, C#** ve tüm dillerde kod yazar, yüklediğin dosyaları incelerim (📎).\n" +
+            "• **Sesli Konuşma (🎤)** ve **Sesli Dinleme (🔊)** ile eller serbest sohbet edebiliriz.\n" +
+            "• Başına **/resim** yazarak ücretsiz görsel oluşturabilirsin (Örn: `/resim Kapadokya'da gün batımı`).\n" +
+            "• Tüm sohbetin otomatik kaydedilir ve tek tıkla **.txt** olarak indirebilirsin (💾).";
+        appendMessage("bot", welcomeText, "");
     }
 
     function saveHistory() {
@@ -344,7 +262,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     for (var i = 0; i < chatHistory.length; i++) {
                         var item = chatHistory[i];
                         var sender = item.role === "user" ? "user" : "bot";
-                        appendMessage(sender, item.content || "", item.image_url || "", false);
+                        appendMessage(sender, item.content || "", item.image_url || "");
                     }
                     return;
                 }
@@ -354,97 +272,6 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     loadHistory();
-
-    // Roblox Studio Plugin Lua dosyasını indir
-    document.getElementById("btn-download-plugin").addEventListener("click", function() {
-        var pluginLua =
-'-- Vatan AI — Roblox Studio MCP Köprü Eklentisi (Geliştirici: Aziz)\n' +
-'-- Kurulum: Roblox Studio -> Plugins -> Plugins Folder -> Bu dosyayı içine atın -> Studio'yu yeniden başlatın.\n' +
-'-- Önemli: Game Settings -> Security -> Allow HTTP Requests seçeneğini AÇIK (On) yapın!\n\n' +
-'local HttpService = game:GetService("HttpService")\n' +
-'local ChangeHistoryService = game:GetService("ChangeHistoryService")\n\n' +
-'local SERVER_URL = window.location.origin\n\n' +
-'local toolbar = plugin:CreateToolbar("Vatan AI MCP")\n' +
-'local toggleButton = toolbar:CreateButton(\n' +
-'    "Vatan AI Bağlantısı",\n' +
-'    "Vatan AI web sitesinden gelen komutları Roblox Studio'da otomatik çalıştırır",\n' +
-'    "rbxassetid://4458901886"\n' +
-')\n\n' +
-'local isConnected = false\n\n' +
-'toggleButton.Click:Connect(function()\n' +
-'    isConnected = not isConnected\n' +
-'    toggleButton:SetActive(isConnected)\n' +
-'    if isConnected then\n' +
-'        print("[Vatan AI MCP] Bağlantı AKTİF! Siteden komut bekleniyor...")\n' +
-'    else\n' +
-'        warn("[Vatan AI MCP] Bağlantı durduruldu.")\n' +
-'    end\n' +
-'end)\n\n' +
-'task.spawn(function()\n' +
-'    while true do\n' +
-'        if isConnected then\n' +
-'            local ok, response = pcall(function()\n' +
-'                return HttpService:GetAsync(SERVER_URL .. "/api/roblox/poll")\n' +
-'            end)\n' +
-'            if ok and response then\n' +
-'                local parseOk, data = pcall(function()\n' +
-'                    return HttpService:JSONDecode(response)\n' +
-'                end)\n' +
-'                if parseOk and data and data.has_command and data.code then\n' +
-'                    print("[Vatan AI MCP] Yeni komut alındı, çalıştırılıyor...")\n' +
-'                    ChangeHistoryService:SetWaypoint("VatanAI_Before")\n' +
-'                    local fn, compileErr = loadstring(data.code)\n' +
-'                    local execSuccess = false\n' +
-'                    local execMsg = ""\n' +
-'                    if fn then\n' +
-'                        local runOk, runErr = pcall(fn)\n' +
-'                        if runOk then\n' +
-'                            execSuccess = true\n' +
-'                            execMsg = "Başarıyla Roblox Studio sahnesinde uygulandı!"\n' +
-'                            print("[Vatan AI MCP] " .. execMsg)\n' +
-'                        else\n' +
-'                            execMsg = "Çalışma Hatası: " .. tostring(runErr)\n' +
-'                            warn("[Vatan AI MCP] " .. execMsg)\n' +
-'                        end\n' +
-'                    else\n' +
-'                        execMsg = "Kod Derleme Hatası: " .. tostring(compileErr)\n' +
-'                        warn("[Vatan AI MCP] " .. execMsg)\n' +
-'                    end\n' +
-'                    ChangeHistoryService:SetWaypoint("VatanAI_After")\n' +
-'                    pcall(function()\n' +
-'                        local payload = HttpService:JSONEncode({\n' +
-'                            id = data.id,\n' +
-'                            success = execSuccess,\n' +
-'                            message = execMsg\n' +
-'                        })\n' +
-'                        HttpService:PostAsync(SERVER_URL .. "/api/roblox/report", payload, Enum.HttpContentType.ApplicationJson)\n' +
-'                    end)\n' +
-'                end\n' +
-'            end\n' +
-'        end\n' +
-'        task.wait(1.5)\n' +
-'    end\n' +
-'end)\n';
-
-        pluginLua = pluginLua.replace("window.location.origin", '"' + window.location.origin + '"');
-        var blob = new Blob([pluginLua], { type: "text/plain;charset=utf-8" });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url;
-        a.download = "VatanAI_StudioBridge.lua";
-        a.click();
-        URL.revokeObjectURL(url);
-    });
-
-    document.getElementById("btn-mcp-panel").addEventListener("click", function() {
-        apiPanel.style.display = "none";
-        mcpPanel.style.display = mcpPanel.style.display === "flex" ? "none" : "flex";
-    });
-
-    document.getElementById("btn-api-toggle").addEventListener("click", function() {
-        mcpPanel.style.display = "none";
-        apiPanel.style.display = apiPanel.style.display === "flex" ? "none" : "flex";
-    });
 
     document.getElementById("btn-theme").addEventListener("click", function() {
         document.body.classList.toggle("light-theme");
@@ -471,6 +298,10 @@ document.addEventListener("DOMContentLoaded", function() {
         URL.revokeObjectURL(url);
     });
 
+    document.getElementById("btn-api-toggle").addEventListener("click", function() {
+        apiPanel.style.display = apiPanel.style.display === "flex" ? "none" : "flex";
+    });
+
     document.getElementById("btn-save-api").addEventListener("click", function() {
         var key = apiKeyInput.value.trim();
         localStorage.setItem("vatan_api_key", key);
@@ -489,32 +320,29 @@ document.addEventListener("DOMContentLoaded", function() {
         renderWelcome();
     });
 
-    document.getElementById("chip-obby").addEventListener("click", function() {
-        personaSelect.value = "roblox";
-        userInput.value = "Roblox Studio sahneme 10 basamaklı renkli bir obby parkuru ve sonuna ödül platformu inşa et.";
-        sendMessage();
-    });
-
-    document.getElementById("chip-house").addEventListener("click", function() {
-        personaSelect.value = "roblox";
-        userInput.value = "Roblox Studio sahneme duvarları, çatısı, kapısı ve ışığı olan güzel bir ev inşa et.";
-        sendMessage();
-    });
-
-    document.getElementById("chip-speed").addEventListener("click", function() {
-        personaSelect.value = "roblox";
-        userInput.value = "Roblox Studio sahneme yeşil neon bir hız küpü ekle ve içine oyuncuya dokununca WalkSpeed değerini 50 yapan Script koy.";
-        sendMessage();
-    });
-
     document.getElementById("chip-python").addEventListener("click", function() {
         userInput.value = "Bana Python ile taş-kağıt-makas oyunu kodu yaz.";
+        sendMessage();
+    });
+
+    document.getElementById("chip-lua").addEventListener("click", function() {
+        userInput.value = "Roblox Studio için oyuncuya dokununca hız veren Lua kodu yaz.";
+        sendMessage();
+    });
+
+    document.getElementById("chip-js").addEventListener("click", function() {
+        userInput.value = "HTML ve JavaScript ile tek dosyalık basit bir sayı tahmin oyunu yaz.";
         sendMessage();
     });
 
     document.getElementById("chip-image").addEventListener("click", function() {
         userInput.value = "/resim Gelecekteki İstanbul Boğazı, siberpunk tarzı";
         userInput.focus();
+    });
+
+    document.getElementById("chip-dev").addEventListener("click", function() {
+        userInput.value = "Geliştiricin kim?";
+        sendMessage();
     });
 
     document.getElementById("btn-file").addEventListener("click", function() {
@@ -566,7 +394,7 @@ document.addEventListener("DOMContentLoaded", function() {
         };
     } else {
         micBtn.addEventListener("click", function() {
-            alert("Tarayıcınız sesli yazma özelliğini desteklemiyor.");
+            alert("Tarayıcınız sesli yazma özelliğini desteklemiyor (Chrome veya Edge kullanabilirsiniz).");
         });
     }
 
@@ -574,22 +402,11 @@ document.addEventListener("DOMContentLoaded", function() {
         if (!e.target) return;
 
         if (e.target.classList.contains("copy-btn")) {
-            var preEl = e.target.closest("pre");
-            var codeEl = preEl ? preEl.querySelector("code") : null;
+            var codeEl = e.target.nextElementSibling;
             if (codeEl) {
                 navigator.clipboard.writeText(codeEl.innerText);
                 e.target.innerText = "Kopyalandı!";
                 setTimeout(function() { e.target.innerText = "Kopyala"; }, 2000);
-            }
-        } else if (e.target.classList.contains("run-studio-btn")) {
-            var preEl2 = e.target.closest("pre");
-            var codeEl2 = preEl2 ? preEl2.querySelector("code") : null;
-            var msgCard0 = e.target.closest(".msg.bot");
-            if (codeEl2) {
-                var statusTarget = msgCard0 ? msgCard0.lastElementChild : null;
-                sendCodeToRobloxStudio(codeEl2.innerText, statusTarget);
-                e.target.innerText = "⚡ Gönderildi!";
-                setTimeout(function() { e.target.innerText = "🎮 Studio'da Çalıştır"; }, 2500);
             }
         } else if (e.target.classList.contains("speak-btn")) {
             var msgCard = e.target.closest(".msg.bot");
@@ -610,7 +427,7 @@ document.addEventListener("DOMContentLoaded", function() {
         var text = userInput.value.trim();
         if (!text) return;
 
-        appendMessage("user", text, "", false);
+        appendMessage("user", text, "");
         userInput.value = "";
         sendBtn.disabled = true;
 
@@ -621,7 +438,7 @@ document.addEventListener("DOMContentLoaded", function() {
         chatBox.scrollTop = chatBox.scrollHeight;
 
         var apiKey = localStorage.getItem("vatan_api_key") || "";
-        var selectedPersona = personaSelect.value || "roblox";
+        var selectedPersona = personaSelect.value || "normal";
 
         var apiHistory = chatHistory.map(function(m) {
             return { role: m.role, content: m.content };
@@ -652,8 +469,7 @@ document.addEventListener("DOMContentLoaded", function() {
             } else {
                 var replyText = res.data.reply || "";
                 var imgUrl = res.data.image_url || "";
-                var shouldAutoMcp = (selectedPersona === "roblox");
-                appendMessage("bot", replyText, imgUrl, shouldAutoMcp);
+                appendMessage("bot", replyText, imgUrl);
                 chatHistory.push({ role: "user", content: text });
                 chatHistory.push({ role: "assistant", content: replyText, image_url: imgUrl });
                 saveHistory();
