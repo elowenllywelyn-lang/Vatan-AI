@@ -11,7 +11,6 @@ SYSTEM_INSTRUCTION = (
     "açıklamalı ve çalışır kodlar yazabilirsin."
 )
 
-# OpenRouter otomatik ücretsiz model yönlendiricisi + yedek modeller
 FREE_MODELS = [
     "openrouter/free",
     "meta-llama/llama-3.3-70b-instruct:free",
