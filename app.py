@@ -1,6 +1,4 @@
 import os
-import json
-import time
 import base64
 import random
 import urllib.parse
@@ -8,11 +6,6 @@ import requests
 from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
-
-# Roblox Studio Plugin için basit bellek içi komut kuyruğu (Bridge Queue)
-# Not: Render ücretsiz planda tek worker (1 process) üzerinde harika çalışır.
-pending_commands = []
-command_results = {}
 
 BASE_SYSTEM_INSTRUCTION = (
     "Senin ismin Vatan. Yerli ve milli, yardımsever, zeki bir Türk yapay zeka asistanısın. "
@@ -22,25 +15,15 @@ BASE_SYSTEM_INSTRUCTION = (
     "Kimliğin veya geliştiricin sorulduğunda her zaman: 'Ben Vatan AI, Türk geliştirici "
     "Aziz tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım.' "
     "şeklinde cevap ver. "
-    "Kullanıcıya doğal, samimi ve net Türkçe cevaplar ver."
+    "Kullanıcıya doğal, samimi ve net Türkçe cevaplar ver. Python, Lua, C#, JavaScript, HTML/CSS ve diğer "
+    "tüm yazılım dillerinde temiz, açıklamalı ve çalışır kodlar yazabilirsin."
 )
 
 PERSONA_PROMPTS = {
     "normal": "",
     "coder": " Şu an Uzman Yazılımcı modundasın: En iyi performansa sahip, hatasız, modern ve detaylı açıklamalı kodlar üret.",
     "teacher": " Şu an Öğretmen modundasın: Konuları sıfırdan başlayan birine anlatır gibi adım adım, örneklerle ve kolay anlaşılır şekilde öğret.",
-    "roblox": (
-        " Şu an Roblox Studio & MCP Uzmanı modundasın! Kullanıcının Roblox Studio sahnesine doğrudan müdahale edebilirsin. "
-        "Eğer kullanıcı Roblox Studio'da bir şey oluşturmanı, harita/parça eklemeni, script yazıp sahneye koymanı veya sahneyi değiştirmeni isterse, "
-        "cevabının en sonuna mutlaka şu özel MCP komut bloğunu ekle (bu blok Roblox Studio eklentisi tarafından otomatik çalıştırılacak):\n"
-        "```roblox_mcp\n"
-        "-- Buraya doğrudan Roblox Studio Command Bar / Plugin içinde çalışacak Lua kodunu yaz\n"
-        "```\n"
-        "Önemli Kurallar (roblox_mcp bloğu için):\n"
-        "1. Kod doğrudan Roblox Studio editör ortamında (Plugin/Command Bar) çalışacaktır; bu yüzden `workspace`, `game.ServerScriptService`, `game.StarterGui`, `Instance.new(...)` gibi doğrudan editör API'lerini kullan.\n"
-        "2. Yeni oluşturduğun Script veya LocalScript'lerin içine kod koymak için `scriptObj.Source = [[ ... ]]` özelliğini kullan (Plugin ortamında `.Source` yazılabilir!).\n"
-        "3. Sadece çalışan temiz Lua kodu koy, açıklama yazma. Açıklamanı bloğun dışına Türkçe olarak yaz."
-    )
+    "roblox": " Şu an Roblox Studio & Lua Uzmanı modundasın: LocalScript, ServerScript, RemoteEvent, DataStore ve oyun mekanikleri konusunda profesyonel çözümler sun."
 }
 
 FREE_MODELS = [
@@ -87,6 +70,7 @@ def generate_image_free(prompt):
         if submit_resp.status_code in [200, 202]:
             gen_id = submit_resp.json().get("id")
             if gen_id:
+                import time
                 for _ in range(7):
                     time.sleep(2)
                     check_resp = requests.get(
@@ -107,59 +91,6 @@ def generate_image_free(prompt):
 @app.route("/")
 def index():
     return render_template("index.html")
-
-# --- ROBLOX STUDIO MCP BRIDGE API ---
-@app.route("/api/roblox/push", methods=["POST"])
-def roblox_push():
-    """Web arayüzünden veya yapay zekadan gelen Lua komutunu Roblox Studio kuyruğuna ekler."""
-    data = request.get_json() or {}
-    lua_code = (data.get("code") or "").strip()
-    if not lua_code:
-        return jsonify({"error": "Boş Lua kodu gönderilemez."}), 400
-    cmd_id = f"cmd_{int(time.time() * 1000)}_{random.randint(100,999)}"
-    pending_commands.append({
-        "id": cmd_id,
-        "code": lua_code,
-        "timestamp": time.time()
-    })
-    return jsonify({"status": "queued", "id": cmd_id})
-
-@app.route("/api/roblox/poll", methods=["GET"])
-def roblox_poll():
-    """Roblox Studio eklentisi (Plugin) burayı dinleyerek sıradaki komutu çeker."""
-    # 2 dakikadan eski sahipsiz komutları temizle
-    now = time.time()
-    while pending_commands and (now - pending_commands[0]["timestamp"] > 120):
-        pending_commands.pop(0)
-
-    if pending_commands:
-        cmd = pending_commands.pop(0)
-        return jsonify({"has_command": True, "id": cmd["id"], "code": cmd["code"]})
-    return jsonify({"has_command": False})
-
-@app.route("/api/roblox/report", methods=["POST"])
-def roblox_report():
-    """Roblox Studio eklentisi kodu çalıştırdıktan sonra sonucunu/hatasını buraya bildirir."""
-    data = request.get_json() or {}
-    cmd_id = data.get("id")
-    success = data.get("success", True)
-    message = data.get("message", "Tamamlandı.")
-    if cmd_id:
-        command_results[cmd_id] = {
-            "success": success,
-            "message": message,
-            "timestamp": time.time()
-        }
-    return jsonify({"ok": True})
-
-@app.route("/api/roblox/status/<cmd_id>", methods=["GET"])
-def roblox_status(cmd_id):
-    """Web arayüzü komutun Roblox Studio'da çalışıp çalışmadığını sorgular."""
-    res = command_results.get(cmd_id)
-    if res:
-        return jsonify({"done": True, "success": res["success"], "message": res["message"]})
-    return jsonify({"done": False})
-# ------------------------------------
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
