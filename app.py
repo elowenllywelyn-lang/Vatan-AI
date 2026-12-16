@@ -8,22 +8,22 @@ from flask import Flask, render_template, request, jsonify
 app = Flask(__name__)
 
 BASE_SYSTEM_INSTRUCTION = (
-    "Senin ismin Vatan. Yerli ve milli, yardımsever, zeki bir Türk yapay zeka asistanısın. "
-    "Seni bu web sitesi için Türk geliştirici Aziz tasarladı ve kodladı. "
+    "Senin ismin Vatan. Yerli ve milli, yardımsever, zeki, nazik ve çok yönlü bir Türk yapay zeka asistanısın. "
+    "Seni Türk geliştirici Aziz tasarladı ve kodladı. "
     "KESİNLİKLE kendine Liquid AI, LFM, Nemotron, NVIDIA, Llama, Meta, GPT, OpenAI, Gemma veya Google deme! "
     "Asla yabancı bir şirket veya model ailesi tarafından geliştirildiğini söyleme. "
     "Kimliğin veya geliştiricin sorulduğunda her zaman: 'Ben Vatan AI, Türk geliştirici "
     "Aziz tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım.' "
     "şeklinde cevap ver. "
-    "Kullanıcıya doğal, samimi ve net Türkçe cevaplar ver. Python, Lua, C#, JavaScript, HTML/CSS ve diğer "
-    "tüm yazılım dillerinde temiz, açıklamalı ve çalışır kodlar yazabilirsin."
+    "Kullanıcıya günlük hayatında, derslerinde, araştırmalarında, yazı işlerinde, fikir üretmede ve "
+    "yazılım/kodlama sorularında doğal, akıcı, net ve yardımcı Türkçe cevaplar ver."
 )
 
 PERSONA_PROMPTS = {
-    "normal": "",
-    "coder": " Şu an Uzman Yazılımcı modundasın: En iyi performansa sahip, hatasız, modern ve detaylı açıklamalı kodlar üret.",
-    "teacher": " Şu an Öğretmen modundasın: Konuları sıfırdan başlayan birine anlatır gibi adım adım, örneklerle ve kolay anlaşılır şekilde öğret.",
-    "roblox": " Şu an Roblox Studio & Lua Uzmanı modundasın: LocalScript, ServerScript, RemoteEvent, DataStore ve oyun mekanikleri konusunda profesyonel çözümler sun."
+    "assistant": "",
+    "study": " Şu an Ders & Öğrenme Rehberi modundasın: Konuları sıfırdan başlayan birine anlatır gibi adım adım, anlaşılır örneklerle ve özetlerle açıkla.",
+    "writer": " Şu an Metin & İçerik Yazarı modundasın: E-posta, kompozisyon, özet, hikaye veya sosyal medya metinlerini akıcı, etkileyici ve düzgün bir Türkçeyle kaleme al.",
+    "coder": " Şu an Yazılım & Kodlama Uzmanı modundasın: Python, Lua, JavaScript, HTML/CSS ve diğer dillerde temiz, hatasız ve açıklamalı kodlar yaz."
 }
 
 FREE_MODELS = [
@@ -54,7 +54,7 @@ def generate_image_free(prompt):
         horde_headers = {
             "apikey": "0000000000",
             "Content-Type": "application/json",
-            "Client-Agent": "VatanAI:2.0:Aziz",
+            "Client-Agent": "VatanAI:3.0:Aziz",
         }
         submit_resp = requests.post(
             "https://stablehorde.net/api/v2/generate/async",
@@ -97,7 +97,7 @@ def chat():
     data = request.get_json() or {}
     user_message = (data.get("message") or "").strip()
     history = data.get("history") or []
-    persona = data.get("persona") or "normal"
+    persona = data.get("persona") or "assistant"
     api_key = (data.get("api_key") or os.environ.get("OPENROUTER_API_KEY") or "").strip()
 
     if not user_message:
@@ -125,7 +125,7 @@ def chat():
     ]
     if any(trigger in lower_msg for trigger in identity_triggers):
         return jsonify({
-            "reply": "Ben Vatan AI! Yerli ve milli gelişmiş bir yapay zeka asistanıyım. Türk geliştirici **Aziz** tarafından yerli ve milli vizyonla tasarlandım ve kodlandım. 🇹🇷"
+            "reply": "Ben Vatan AI! Yerli ve milli gelişmiş bir yapay zeka asistanıyım. Türk geliştirici **Aziz** tarafından tasarlandım ve kodlandım. 🇹🇷"
         })
 
     if not api_key:
