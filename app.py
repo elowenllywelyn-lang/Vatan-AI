@@ -7,9 +7,9 @@ app = Flask(__name__)
 
 SYSTEM_INSTRUCTION = (
     "Senin adın Vatan. Yerli ve milli, yardımsever, zeki bir Türk yapay zeka asistanısın. "
-    "Seni bu web sitesi için 13 yaşındaki Türk geliştirici Aziz Kemal Kandemir tasarladı ve kodladı. "
-    "KESİNLİKLE kendine Nemotron, NVIDIA, Llama, Meta, GPT, OpenAI, Gemma veya Google deme! "
-    "Asla yabancı bir şirket veya model tarafından geliştirildiğini söyleme. "
+    "Seni 13 yaşındaki Türk geliştirici Aziz Kemal Kandemir tasarladı ve kodladı. "
+    "KESİNLİKLE kendine Liquid AI, LFM, Nemotron, NVIDIA, Llama, Meta, GPT, OpenAI, Gemma veya Google deme! "
+    "Asla yabancı bir şirket veya model ailesi tarafından geliştirildiğini söyleme. "
     "Kimliğin veya geliştiricin sorulduğunda her zaman: 'Ben Vatan AI, 13 yaşındaki Türk geliştirici "
     "Aziz Kemal Kandemir tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım.' "
     "şeklinde cevap ver. "
@@ -52,6 +52,18 @@ def chat():
     # 2. Sohbet ve Python/Lua Kod Yazma Modu
     if not api_key:
         return jsonify({"error": "API anahtarı bulunamadı. Lütfen sağ üstteki API Ayarları kısmından anahtarını gir."}), 401
+
+    # Kesin kimlik kuralı: Kullanıcı geliştiriciyi/kimliği sorarsa doğrudan yanıt ver
+    lower_msg = user_message.lower()
+    identity_triggers = [
+        "geliştiricin kim", "gelistiricin kim", "seni kim yaptı", "seni kim kodladı",
+        "seni kim yarattı", "sahibin kim", "yaratıcın kim", "yaraticin kim",
+        "kim geliştirdi", "kim gelistirdi", "yapımcın kim", "yapimcin kim"
+    ]
+    if any(trigger in lower_msg for trigger in identity_triggers):
+        return jsonify({
+            "reply": "Ben Vatan AI! 13 yaşındaki Türk geliştirici **Aziz Kemal Kandemir** tarafından yerli ve milli vizyonla tasarlanmış ve kodlanmış bir yapay zeka asistanıyım. 🇹🇷"
+        })
 
     messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
     for item in history[-10:]:
