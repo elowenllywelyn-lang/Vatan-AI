@@ -31,7 +31,7 @@ def chat():
     if not user_message:
         return jsonify({"error": "Boş mesaj gönderilemez."}), 400
 
-    # 1. Görsel Oluşturma Modu (/resim komutu ile)
+    # 1. Görsel Oluşturma Modu (/resim komutu ile - API anahtarı gerekmez)
     if user_message.lower().startswith("/resim "):
         prompt = user_message[7:].strip()
         if not prompt:
@@ -45,7 +45,7 @@ def chat():
 
     # 2. Sohbet ve Python/Lua Kod Yazma Modu
     if not api_key:
-        return jsonify({"error": "API anahtarı bulunamadı. Lütfen ayarlardan OpenRouter anahtarını gir."}), 401
+        return jsonify({"error": "API anahtarı bulunamadı. Lütfen sağ üstteki API Ayarları kısmından anahtarını gir."}), 401
 
     messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
     for item in history[-10:]:
@@ -64,26 +64,40 @@ def chat():
 
     api_endpoint = "https://openrouter.ai/api/v1/chat/completions"
 
-    last_error = "Bilinmeyen bir hata oluştu."
+    # Yöntem A: OpenRouter ile dene
+    last_error = "OpenRouter boş yanıt döndürdü."
     for model in FREE_MODELS:
         try:
             resp = requests.post(
                 api_endpoint,
                 headers=headers,
                 json={"model": model, "messages": messages},
-                timeout=45,
+                timeout=35,
             )
             if resp.status_code == 200 and resp.text.strip():
                 result = resp.json()
                 if "choices" in result and len(result["choices"]) > 0:
                     reply_text = result["choices"][0]["message"]["content"]
-                    return jsonify({"reply": reply_text})
+                    if reply_text:
+                        return jsonify({"reply": reply_text})
                 elif "error" in result:
                     last_error = str(result["error"])
             else:
-                last_error = f"HTTP {resp.status_code}: {resp.text[:200]}"
+                last_error = f"HTTP {resp.status_code}"
         except Exception as e:
             last_error = str(e)
+
+    # Yöntem B (Otomatik Yedek): OpenRouter boş dönerse Pollinations ücretsiz metin API'si ile yanıt ver
+    try:
+        fallback_resp = requests.post(
+            "https://text.pollinations.ai/",
+            json={"messages": messages, "model": "openai"},
+            timeout=35,
+        )
+        if fallback_resp.status_code == 200 and fallback_resp.text.strip():
+            return jsonify({"reply": fallback_resp.text.strip()})
+    except Exception:
+        pass
 
     return jsonify({"error": f"Model yanıt veremedi ({last_error})"}), 500
 
