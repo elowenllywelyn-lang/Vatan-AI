@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vatan AI — Yerli ve Milli Yapay Zeka Asistanı</title>
+  <style>
+    :root {
+      --red: #E30A17;
+      --red-dark: #B80712;
+      --red-soft: #FFF1F2;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --code-bg: #0F172A;
+      --code-text: #F8FAFC;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: linear-gradient(135deg, var(--red) 0%, var(--red-dark) 100%);
+      color: #FFFFFF;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(227, 10, 23, 0.2);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: #FFFFFF;
+      color: var(--red);
+      font-weight: 800;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; }
+    .brand p { font-size: 12px; opacity: 0.9; }
+    .header-actions { display: flex; gap: 8px; }
+    .btn-header {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #FFFFFF;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    .btn-header:hover { background: rgba(255, 255, 255, 0.28); }
+    .settings-bar {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: none;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .settings-bar.open { display: flex; }
+    .settings-bar input {
+      flex: 1;
+      min-width: 240px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .btn-save {
+      background: var(--red);
+      color: #FFFFFF;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .status-pill {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .quick-bar {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+    }
+    .chip {
+      background: var(--red-soft);
+      color: var(--red-dark);
+      border: 1px solid #FECDD3;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip:hover { background: #FFE4E6; }
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 14px 16px;
+      border-radius: 16px;
+      line-height: 1.55;
+      font-size: 14.5px;
+      word-wrap: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--red);
+      color: #FFFFFF;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .msg-sender {
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      opacity: 0.75;
+    }
+    .code-wrap {
+      margin: 10px 0;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+      color: var(--code-text);
+    }
+    .code-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      background: #1E293B;
+      font-size: 12px;
+      color: #CBD5E1;
+    }
+    .btn-copy {
+      background: #334155;
+      color: #FFFFFF;
+      border: none;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    pre {
+      padding: 12px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .generated-img {
+      max-width: 100%;
+      border-radius: 12px;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .dl-link {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--red);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    footer {
+      background: #FFFFFF;
+      border-top: 1px solid var(--border);
+      padding: 14px 20px;
+    }
+    .input-box {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+    }
+    .input-box input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 14.5px;
+      outline: none;
+    }
+    .input-box input:focus { border-color: var(--red); }
+    .btn-send {
+      background: var(--red);
+      color: #FFFFFF;
+      border: none;
+      padding: 0 22px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-send:disabled { opacity: 0.6; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">V</div>
+      <div>
+        <h1>Vatan AI</h1>
+        <p>Yerli ve Milli Türk Yapay Zeka Asistanı</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn-header" onclick="resetChat()">Yeni Sohbet</button>
+      <button class="btn-header" onclick="toggleSettings()">API Ayarları</button>
+    </div>
+  </header>
+
+  <div class="settings-bar" id="settingsBar">
+    <input type="password" id="apiKeyInput" placeholder="Google AI Studio Ücretsiz API Anahtarınızı yapıştırın..." />
+    <button class="btn-save" onclick="saveApiKey()">Kaydet</button>
+    <span class="status-pill" id="keyStatus">Anahtar tarayıcınızda güvenle saklanır.</span>
+  </div>
+
+  <div class="quick-bar">
+    <button class="chip" onclick="usePrompt('Python ile basit bir hesap makinesi kodu yaz')">Python Kodu Yaz</button>
+    <button class="chip" onclick="usePrompt('Roblox için Lua dilinde hız artırma scripti yaz')">Lua Kodu Yaz</button>
+    <button class="chip" onclick="usePrompt('/resim Kapadokya üzerinde süzülen sıcak hava balonları, gün batımı')">Görsel Oluştur (/resim)</button>
+    <button class="chip" onclick="usePrompt('Merhaba Vatan, kendini tanıtır mısın?')">Kendini Tanıt</button>
+  </div>
+
+  <main id="chatBox">
+    <div class="msg bot">
+      <div class="msg-sender">VATAN AI</div>
+      Merhaba! Ben <b>Vatan</b>. Sana Türkçe sohbet, <b>Python</b> ve <b>Lua</b> kodlama ile <b>görsel oluşturma</b> konularında yardımcı olabilirim.<br><br>
+      Başlamak için sağ üstteki <b>API Ayarları</b> butonundan ücretsiz Google Gemini API anahtarını gir. Görsel çizdirmek için mesajının başına <code>/resim</code> yazabilirsin.
+    </div>
+  </main>
+
+  <footer>
+    <form class="input-box" onsubmit="sendMessage(event)">
+      <input type="text" id="userInput" placeholder="Mesajını yaz veya '/resim ...' ile görsel oluştur..." autocomplete="off" />
+      <button type="submit" class="btn-send" id="sendBtn">Gönder</button>
+    </form>
+  </footer>
+
+  <script>
+    let previousInteractionId = null;
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const keyStatus = document.getElementById("keyStatus");
+    const chatBox = document.getElementById("chatBox");
+    const userInput = document.getElementById("userInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const saved = localStorage.getItem("vatan_gemini_api_key") || "";
+      if (saved) {
+        apiKeyInput.value = saved;
+        keyStatus.textContent = "API anahtarı yüklendi.";
+      } else {
+        document.getElementById("settingsBar").classList.add("open");
+      }
+    });
+
+    function toggleSettings() {
+      document.getElementById("settingsBar").classList.toggle("open");
+    }
+
+    function saveApiKey() {
+      const val = apiKeyInput.value.trim();
+      localStorage.setItem("vatan_gemini_api_key", val);
+      keyStatus.textContent = val ? "API anahtarı kaydedildi!" : "Anahtar temizlendi.";
+      setTimeout(() => document.getElementById("settingsBar").classList.remove("open"), 700);
+    }
+
+    function resetChat() {
+      previousInteractionId = null;
+      chatBox.innerHTML = "";
+      appendBotHtml("Yeni sohbet başlatıldı. Nasıl yardımcı olabilirim?");
+    }
+
+    function usePrompt(text) {
+      userInput.value = text;
+      userInput.focus();
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function formatMarkdown(text) {
+      const parts = text.split(/```([a-zA-Z0-9_-]*)
+([\s\S]*?)```/g);
+      let html = "";
+      for (let i = 0; i < parts.length; i += 3) {
+        const plain = escapeHtml(parts[i] || "").replace(/
+/g, "<br>");
+        html += plain;
+        if (i + 2 < parts.length) {
+          const lang = escapeHtml(parts[i + 1] || "kod");
+          const code = escapeHtml(parts[i + 2] || "");
+          const id = "code_" + Math.random().toString(36).slice(2, 9);
+          html += `
+            <div class="code-wrap">
+              <div class="code-head">
+                <span>${lang.toUpperCase()}</span>
+                <button type="button" class="btn-copy" onclick="copyCode('${id}', this)">Kopyala</button>
+              </div>
+              <pre id="${id}">${code}</pre>
+            </div>`;
+        }
+      }
+      return html;
+    }
+
+    function copyCode(id, btn) {
+      const codeEl = document.getElementById(id);
+      if (!codeEl) return;
+      navigator.clipboard.writeText(codeEl.textContent);
+      btn.textContent = "Kopyalandı!";
+      setTimeout(() => (btn.textContent = "Kopyala"), 1500);
+    }
+
+    function appendUserMessage(text) {
+      const div = document.createElement("div");
+      div.className = "msg user";
+      div.innerHTML = `<div class="msg-sender">SEN</div>${escapeHtml(text)}`;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function appendBotHtml(innerHtml) {
+      const div = document.createElement("div");
+      div.className = "msg bot";
+      div.innerHTML = `<div class="msg-sender">VATAN AI</div>${innerHtml}`;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return div;
+    }
+
+    async function sendMessage(e) {
+      e.preventDefault();
+      const text = userInput.value.trim();
+      if (!text) return;
+
+      const apiKey = (localStorage.getItem("vatan_gemini_api_key") || apiKeyInput.value).trim();
+      appendUserMessage(text);
+      userInput.value = "";
+      sendBtn.disabled = true;
+
+      const isImage = text.toLowerCase().startsWith("/resim ");
+      const loadingDiv = appendBotHtml(isImage ? "Görsel oluşturuluyor, lütfen bekleyin..." : "Vatan düşünüyor...");
+
+      try {
+        if (isImage) {
+          const prompt = text.slice(7).trim();
+          const res = await fetch("/api/image", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt, api_key: apiKey }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Bilinmeyen hata");
+
+          const src = `data:${data.mime_type};base64,${data.image_base64}`;
+          loadingDiv.innerHTML = `
+            <div class="msg-sender">VATAN AI</div>
+            <div><b>Oluşturulan Görsel:</b> ${escapeHtml(prompt)}</div>
+            <img class="generated-img" src="${src}" alt="Vatan AI Görsel" />
+            <a class="dl-link" href="${src}" download="vatan_gorsel.png">Görseli İndir (PNG)</a>
+          `;
+        } else {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: text,
+              api_key: apiKey,
+              previous_interaction_id: previousInteractionId,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Bilinmeyen hata");
+
+          previousInteractionId = data.interaction_id;
+          loadingDiv.innerHTML = `<div class="msg-sender">VATAN AI</div>${formatMarkdown(data.reply)}`;
+        }
+      } catch (err) {
+        loadingDiv.innerHTML = `<div class="msg-sender">VATAN AI</div><span style="color:#B80712;">${escapeHtml(err.message)}</span>`;
+      } finally {
+        sendBtn.disabled = false;
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+  </script>
+</body>
+</html>
