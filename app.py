@@ -37,7 +37,7 @@ def chat():
         if not prompt:
             return jsonify({"error": "Lütfen çizmek istediğin şeyi yaz."}), 400
         encoded_prompt = urllib.parse.quote(prompt)
-        image_url = f"https://pollinations.ai{encoded_prompt}?width=1024&height=1024&nologo=true"
+        image_url = "https://image.pollinations.ai/prompt/" + encoded_prompt + "?width=1024&height=1024&nologo=true"
         return jsonify({
             "reply": f"'{prompt}' için görsel oluşturuldu!",
             "image_url": image_url
@@ -56,17 +56,19 @@ def chat():
     messages.append({"role": "user", "content": user_message})
 
     headers = {
-        "Authorization": f"Bearer {api_key}",
+        "Authorization": "Bearer " + api_key,
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://onrender.com",
+        "HTTP-Referer": "https://vatan-ai.onrender.com",
         "X-Title": "Vatan AI",
     }
+
+    api_endpoint = "https://openrouter.ai/api/v1/chat/completions"
 
     last_error = "Bilinmeyen bir hata oluştu."
     for model in FREE_MODELS:
         try:
             resp = requests.post(
-                "https://openrouter.ai",
+                api_endpoint,
                 headers=headers,
                 json={"model": model, "messages": messages},
                 timeout=45,
