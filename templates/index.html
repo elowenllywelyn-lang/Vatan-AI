@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vatan AI Pro — Yerli ve Milli Yapay Zeka</title>
+    <!-- Tarayıcı sekmesi (Favicon) için özel kırmızı-beyaz Ay-Yıldızlı Vatan AI SVG Logosu -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%23991b1b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 18 L30 48 L35 48 L49 18 L41 18 L32.5 38 L24 18 Z' fill='%23ffffff'/%3E%3Cpath d='M51 11 L52.5 15 L56.5 15 L53.3 17.4 L54.5 21.2 L51 18.8 L47.5 21.2 L48.7 17.4 L45.5 15 L49.5 15 Z' fill='%23ffffff'/%3E%3C/svg%3E">
     <style>
         :root {
             --bg-main: #0f1115;
@@ -30,7 +32,7 @@
 
         header { background: linear-gradient(90deg, #991b1b, #dc2626); padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.35); flex-wrap: wrap; gap: 10px; }
         .logo-area { display: flex; align-items: center; gap: 10px; }
-        .logo-badge { background: #fff; color: #dc2626; font-weight: 900; font-size: 20px; width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+        .logo-badge { background: #fff; width: 40px; height: 40px; border-radius: 11px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
         .title-group h1 { font-size: 18px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px; }
         .badge-pro { background: rgba(255,255,255,0.22); font-size: 10px; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.5px; }
         .title-group p { font-size: 11.5px; color: #fee2e2; }
@@ -86,7 +88,12 @@
 
 <header>
     <div class="logo-area">
-        <div class="logo-badge">V</div>
+        <div class="logo-badge">
+            <svg width="26" height="26" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 16 L28 50 L34 50 L50 16 L41 16 L31 39 L21 16 Z" fill="#dc2626"/>
+                <path d="M53 9 L54.6 13.5 L59.3 13.5 L55.5 16.2 L56.9 20.6 L53 17.9 L49.1 20.6 L50.5 16.2 L46.7 13.5 L51.4 13.5 Z" fill="#dc2626"/>
+            </svg>
+        </div>
         <div class="title-group">
             <h1>Vatan AI <span class="badge-pro">PRO</span></h1>
             <p>Geliştirici: Aziz 🇹🇷</p>
