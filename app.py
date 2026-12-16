@@ -1,21 +1,22 @@
 import os
+import urllib.parse
+import requests
 from flask import Flask, render_template, request, jsonify
-from google import genai
 
 app = Flask(__name__)
 
 SYSTEM_INSTRUCTION = (
     "Sen Vatan'sın; yerli ve milli, yardımsever, zeki bir Türk yapay zeka asistanısın. "
-    "Kullanıcıya doğal, samimi, saygılı ve net cevaplar ver. "
-    "Python ve Lua dillerinde temiz, açıklamalı ve çalışır kodlar yazabilirsin. "
-    "Kod bloklarını markdown formatında (```python veya ```lua) paylaş."
+    "Kullanıcıya doğal, samimi ve net cevaplar ver. Python ve Lua dillerinde temiz, "
+    "açıklamalı ve çalışır kodlar yazabilirsin."
 )
 
-def get_client(user_api_key: str):
-    api_key = (user_api_key or "").strip() or os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        return None
-    return genai.Client(api_key=api_key)
+# OpenRouter üzerindeki tamamen ücretsiz modeller (biri yoğun olursa diğerine geçer)
+FREE_MODELS = [
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "google/gemma-3-27b-it:free",
+    "qwen/qwen-2.5-72b-instruct:free",
+]
 
 @app.route("/")
 def index():
@@ -23,61 +24,64 @@ def index():
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
-    data = request.get_json(silent=True) or {}
-    message = (data.get("message") or "").strip()
-    api_key = data.get("api_key") or ""
-    previous_id = data.get("previous_interaction_id") or None
+    data = request.get_json() or {}
+    user_message = (data.get("message") or "").strip()
+    history = data.get("history") or []
+    api_key = (data.get("api_key") or os.environ.get("OPENROUTER_API_KEY") or "").strip()
 
-    if not message:
-        return jsonify({"error": "Lütfen bir mesaj yazın."}), 400
+    if not user_message:
+        return jsonify({"error": "Boş mesaj gönderilemez."}), 400
 
-    client = get_client(api_key)
-    if client is None:
-        return jsonify({"error": "Lütfen Ayarlar menüsünden ücretsiz Google Gemini API anahtarınızı girin."}), 401
-
-    try:
-        interaction = client.interactions.create(
-            model="gemini-4-hydrogen",
-            input=message,
-            system_instruction=SYSTEM_INSTRUCTION,
-            previous_interaction_id=previous_id,
-        )
+    # 1. Görsel Oluşturma Modu (/resim komutu ile - tamamen ücretsiz)
+    if user_message.lower().startswith("/resim "):
+        prompt = user_message[7:].strip()
+        if not prompt:
+            return jsonify({"error": "Lütfen çizmek istediğin şeyi yaz."}), 400
+        encoded_prompt = urllib.parse.quote(prompt)
+        image_url = f"https://pollinations.ai{encoded_prompt}?width=1024&height=1024&nologo=true"
         return jsonify({
-            "reply": interaction.output_text or "",
-            "interaction_id": interaction.id,
+            "reply": f"'{prompt}' için görsel oluşturuldu!",
+            "image_url": image_url
         })
-    except Exception as e:
-        return jsonify({"error": f"API Hatası: {str(e)}"}), 500
 
-@app.route("/api/image", methods=["POST"])
-def generate_image():
-    data = request.get_json(silent=True) or {}
-    prompt = (data.get("prompt") or "").strip()
-    api_key = data.get("api_key") or ""
+    # 2. Sohbet ve Python/Lua Kod Yazma Modu (OpenRouter Ücretsiz API)
+    if not api_key:
+        return jsonify({"error": "API anahtarı bulunamadı. Lütfen ayarlardan OpenRouter anahtarını gir."}), 401
 
-    if not prompt:
-        return jsonify({"error": "Lütfen çizmek istediğiniz görseli tarif edin."}), 400
+    messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
+    for item in history[-10:]:
+        role = item.get("role", "user")
+        content = item.get("content", "")
+        if role in ["user", "assistant"] and content:
+            messages.append({"role": role, "content": content})
+    messages.append({"role": "user", "content": user_message})
 
-    client = get_client(api_key)
-    if client is None:
-        return jsonify({"error": "Lütfen Ayarlar menüsünden ücretsiz Google Gemini API anahtarınızı girin."}), 401
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://onrender.com",
+        "X-Title": "Vatan AI",
+    }
 
-    try:
-        interaction = client.interactions.create(
-            model="gemini-3.1-flash-lite-image",
-            input=prompt,
-            response_format={"type": "image"},
-        )
-        if interaction.output_image and interaction.output_image.data:
-            mime_type = getattr(interaction.output_image, "mime_type", None) or "image/png"
-            return jsonify({
-                "image_base64": interaction.output_image.data,
-                "mime_type": mime_type,
-            })
-        return jsonify({"error": "Görsel oluşturulamadı. Lütfen farklı bir tarif deneyin."}), 500
-    except Exception as e:
-        return jsonify({"error": f"Görsel Oluşturma Hatası: {str(e)}"}), 500
+    last_error = "Bilinmeyen bir hata oluştu."
+    for model in FREE_MODELS:
+        try:
+            resp = requests.post(
+                "https://openrouter.ai",
+                headers=headers,
+                json={"model": model, "messages": messages},
+                timeout=45,
+            )
+            if resp.status_code == 200:
+                result = resp.json()
+                reply_text = result["choices"][0]["message"]["content"]
+                return jsonify({"reply": reply_text})
+            else:
+                last_error = resp.text
+        except Exception as e:
+            last_error = str(e)
+
+    return jsonify({"error": f"Model yanıt veremedi: {last_error}"}), 500
 
 if __name__ == "__main__":
-    print("Vatan AI Web Sunucusu başlatılıyor: http://127.0.0.1:5000")
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
