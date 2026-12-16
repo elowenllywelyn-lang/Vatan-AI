@@ -29,23 +29,22 @@ def generate_image_free(prompt):
     seed = random.randint(1, 999999)
     encoded_prompt = urllib.parse.quote(prompt)
 
-    # 1. Yöntem: Pollinations (sunucu üzerinden indirip kontrol et, hata görseli ise atla)
+    # 1. Yöntem: Pollinations (hızlı kontrol, 15 sn timeout)
     poll_urls = [
         f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=768&height=768&seed={seed}&nologo=true",
         f"https://gen.pollinations.ai/image/{encoded_prompt}?model=flux&width=768&height=768&seed={seed}",
     ]
     for url in poll_urls:
         try:
-            r = requests.get(url, timeout=25)
+            r = requests.get(url, timeout=15)
             content_type = r.headers.get("Content-Type", "")
-            # "Busy right now" uyarı görseli genelde küçük (< 35 KB) sabit boyutlu bir karttır
             if r.status_code == 200 and "image" in content_type and len(r.content) > 45000:
                 b64 = base64.b64encode(r.content).decode("utf-8")
                 return f"data:{content_type};base64,{b64}", None
         except Exception:
             pass
 
-    # 2. Yöntem: AI Horde (Tamamen ücretsiz, API anahtarsız anonim topluluk sunucusu)
+    # 2. Yöntem: AI Horde (hızlı kontrol, maksimum 15 sn bekleme ki Gunicorn çökmesin)
     try:
         horde_headers = {
             "apikey": "0000000000",
@@ -57,21 +56,21 @@ def generate_image_free(prompt):
             headers=horde_headers,
             json={
                 "prompt": prompt,
-                "params": {"width": 512, "height": 512, "steps": 20},
+                "params": {"width": 512, "height": 512, "steps": 16},
                 "nsfw": False,
                 "r2": True,
             },
-            timeout=15,
+            timeout=10,
         )
         if submit_resp.status_code in [200, 202]:
             gen_id = submit_resp.json().get("id")
             if gen_id:
                 import time
-                for _ in range(18):
+                for _ in range(7):
                     time.sleep(2)
                     check_resp = requests.get(
                         f"https://stablehorde.net/api/v2/generate/status/{gen_id}",
-                        timeout=10,
+                        timeout=8,
                     )
                     if check_resp.status_code == 200:
                         status_data = check_resp.json()
@@ -82,7 +81,7 @@ def generate_image_free(prompt):
     except Exception:
         pass
 
-    return None, "Ücretsiz görsel sunucuları şu an çok yoğun. Lütfen 10 saniye sonra tekrar dene."
+    return None, "Ücretsiz görsel sunucuları şu an çok yoğun. Lütfen birkaç saniye sonra tekrar dene."
 
 @app.route("/")
 def index():
@@ -150,7 +149,7 @@ def chat():
                 api_endpoint,
                 headers=headers,
                 json={"model": model, "messages": messages},
-                timeout=35,
+                timeout=20,
             )
             if resp.status_code == 200 and resp.text.strip():
                 result = resp.json()
@@ -169,7 +168,7 @@ def chat():
         fallback_resp = requests.post(
             "https://text.pollinations.ai/",
             json={"messages": messages, "model": "openai"},
-            timeout=35,
+            timeout=20,
         )
         if fallback_resp.status_code == 200 and fallback_resp.text.strip():
             return jsonify({"reply": fallback_resp.text.strip()})
