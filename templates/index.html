@@ -15,7 +15,7 @@
         .header-btns { display: flex; gap: 8px; }
         .btn-top { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); color: #fff; padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: 0.2s; }
         .btn-top:hover { background: rgba(255,255,255,0.3); }
-        
+
         #api-panel { display: none; background: #181b21; padding: 12px 20px; border-bottom: 1px solid #2d333f; gap: 10px; align-items: center; flex-wrap: wrap; }
         #api-panel input { flex: 1; min-width: 220px; padding: 8px 12px; border-radius: 6px; border: 1px solid #374151; background: #0f1115; color: #fff; }
         #api-panel button { background: #dc2626; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
@@ -30,7 +30,7 @@
         .msg.bot { background: #1a1e26; border: 1px solid #2a303c; align-self: flex-start; border-bottom-left-radius: 4px; }
         .msg.user { background: #dc2626; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
         .bot-label { font-size: 11px; font-weight: 700; color: #f87171; margin-bottom: 5px; letter-spacing: 0.5px; }
-        
+
         pre { background: #0b0d10; border: 1px solid #2d333f; border-radius: 8px; padding: 12px; overflow-x: auto; margin: 10px 0; position: relative; }
         code { font-family: 'Consolas', 'Courier New', monospace; font-size: 13.5px; color: #a5f3fc; }
         .copy-btn { position: absolute; top: 8px; right: 8px; background: #262c36; color: #e2e8f0; border: 1px solid #3f4756; padding: 4px 8px; border-radius: 5px; font-size: 11px; cursor: pointer; }
@@ -57,30 +57,24 @@
     </div>
     <div class="header-btns">
         <button type="button" class="btn-top" id="btn-new-chat">Yeni Sohbet</button>
-        <button type="button" class="btn-top" id="btn-api-settings">API Ayarları</button>
+        <button type="button" class="btn-top" id="btn-api-toggle">API Ayarları</button>
     </div>
 </header>
 
 <div id="api-panel">
-    <input type="password" id="api-key-input" placeholder="İsteğe bağlı: OpenRouter API anahtarını gir (sk-or-v1-...)">
+    <input type="password" id="api-key-input" placeholder="İsteğe bağlı: Kendi OpenRouter API anahtarını gir (sk-or-v1-...)">
     <button type="button" id="btn-save-api">Kaydet</button>
     <span>Anahtar tarayıcınızda güvenle saklanır (Sunucuda kayıtlıysa boş bırakabilirsiniz).</span>
 </div>
 
 <div class="quick-prompts">
-    <button type="button" class="chip" data-prompt="Bana Python ile basit bir hesap makinesi kodu yaz.">🐍 Python Kodu Yaz</button>
-    <button type="button" class="chip" data-prompt="Roblox veya oyun geliştirme için örnek bir Lua kodu yaz.">🌙 Lua Kodu Yaz</button>
-    <button type="button" class="chip" id="btn-fill-img">🎨 Görsel Oluştur (/resim)</button>
-    <button type="button" class="chip" data-prompt="Kendini tanıt, neler yapabilirsin?">🇹🇷 Kendini Tanıt</button>
+    <button type="button" class="chip" id="chip-python">🐍 Python Kodu Yaz</button>
+    <button type="button" class="chip" id="chip-lua">🌙 Lua Kodu Yaz</button>
+    <button type="button" class="chip" id="chip-image">🎨 Görsel Oluştur (/resim)</button>
+    <button type="button" class="chip" id="chip-intro">🇹🇷 Kendini Tanıt</button>
 </div>
 
-<div id="chat-box">
-    <div class="msg bot">
-        <div class="bot-label">VATAN AI</div>
-        Merhaba! Ben <b>Vatan</b>. Sana Türkçe sohbet, <b>Python</b> ve <b>Lua</b> kodlama ile <b>görsel oluşturma</b> konularında yardımcı olabilirim.<br><br>
-        Hemen aşağıya mesajını yazabilir veya görsel çizdirmek için başına <code>/resim</code> ekleyebilirsin (örnek: <code>/resim İstanbul Boğazı'nda gün batımı</code>).
-    </div>
-</div>
+<div id="chat-box"></div>
 
 <div class="input-area">
     <input type="text" id="user-input" placeholder="Vatan'a bir şey sor veya /resim yaz...">
@@ -89,6 +83,7 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
+    var STORAGE_KEY = "vatan_ai_chat_history";
     var chatHistory = [];
     var chatBox = document.getElementById("chat-box");
     var userInput = document.getElementById("user-input");
@@ -101,8 +96,92 @@ document.addEventListener("DOMContentLoaded", function() {
         apiKeyInput.value = savedKey;
     }
 
-    document.getElementById("btn-api-settings").addEventListener("click", function() {
-        apiPanel.style.display = (apiPanel.style.display === "flex") ? "none" : "flex";
+    function escapeHtml(str) {
+        return str
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+    }
+
+    function formatMessage(text) {
+        var escaped = escapeHtml(text);
+        var backticks = String.fromCharCode(96, 96, 96);
+        var parts = escaped.split(backticks);
+        var result = "";
+
+        for (var i = 0; i < parts.length; i++) {
+            if (i % 2 === 1) {
+                var codeContent = parts[i];
+                var firstNewline = codeContent.indexOf("\n");
+                if (firstNewline !== -1 && firstNewline < 15) {
+                    codeContent = codeContent.substring(firstNewline + 1);
+                }
+                result += '<pre><button type="button" class="copy-btn">Kopyala</button><code>' + codeContent.trim() + '</code></pre>';
+            } else {
+                var seg = parts[i].replace(/\*\*(.*?)\*\*/g, "<b>$1</b>");
+                seg = seg.replace(/\n/g, "<br>");
+                result += seg;
+            }
+        }
+        return result;
+    }
+
+    function appendMessage(sender, content, imageUrl) {
+        var div = document.createElement("div");
+        div.className = "msg " + sender;
+        if (sender === "bot") {
+            var html = '<div class="bot-label">VATAN AI</div>' + formatMessage(content);
+            if (imageUrl) {
+                html += '<br><img src="' + imageUrl + '" class="generated-img" alt="Vatan AI Görsel">';
+            }
+            div.innerHTML = html;
+        } else {
+            div.textContent = content;
+        }
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return div;
+    }
+
+    function renderWelcome() {
+        chatBox.innerHTML =
+            '<div class="msg bot">' +
+                '<div class="bot-label">VATAN AI</div>' +
+                'Merhaba! Ben <b>Vatan</b>. Sana Türkçe sohbet, <b>Python</b> ve <b>Lua</b> kodlama ile <b>görsel oluşturma</b> konularında yardımcı olabilirim.<br><br>' +
+                'Hemen aşağıya mesajını yazabilir veya görsel çizdirmek için başına <code>/resim</code> ekleyebilirsin (örnek: <code>/resim İstanbul Boğazı\'nda gün batımı</code>).' +
+            '</div>';
+    }
+
+    function saveHistory() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory));
+        } catch (e) {}
+    }
+
+    function loadHistory() {
+        try {
+            var raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                var parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    chatHistory = parsed;
+                    chatBox.innerHTML = "";
+                    for (var i = 0; i < chatHistory.length; i++) {
+                        var item = chatHistory[i];
+                        var sender = item.role === "user" ? "user" : "bot";
+                        appendMessage(sender, item.content || "", item.image_url || "");
+                    }
+                    return;
+                }
+            }
+        } catch (e) {}
+        renderWelcome();
+    }
+
+    loadHistory();
+
+    document.getElementById("btn-api-toggle").addEventListener("click", function() {
+        apiPanel.style.display = apiPanel.style.display === "flex" ? "none" : "flex";
     });
 
     document.getElementById("btn-save-api").addEventListener("click", function() {
@@ -113,126 +192,123 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     document.getElementById("btn-new-chat").addEventListener("click", function() {
+        if (chatHistory.length > 0 && !confirm("Mevcut sohbet geçmişi silinsin ve yeni sohbet başlatılsın mı?")) {
+            return;
+        }
         chatHistory = [];
-        chatBox.innerHTML = '<div class="msg bot"><div class="bot-label">VATAN AI</div>Yeni sohbet başlatıldı! Sana nasıl yardımcı olabilirim?</div>';
+        localStorage.removeItem(STORAGE_KEY);
+        chatBox.innerHTML =
+            '<div class="msg bot">' +
+                '<div class="bot-label">VATAN AI</div>' +
+                'Yeni sohbet başlatıldı ve eski geçmiş temizlendi! Sana nasıl yardımcı olabilirim?' +
+            '</div>';
     });
 
-    document.getElementById("btn-fill-img").addEventListener("click", function() {
+    document.getElementById("chip-python").addEventListener("click", function() {
+        userInput.value = "Bana Python ile basit bir hesap makinesi kodu yaz.";
+        sendMessage();
+    });
+
+    document.getElementById("chip-lua").addEventListener("click", function() {
+        userInput.value = "Roblox veya oyun geliştirme için örnek bir Lua kodu yaz.";
+        sendMessage();
+    });
+
+    document.getElementById("chip-image").addEventListener("click", function() {
         userInput.value = "/resim Kapadokya'da sıcak hava balonları ve gün batımı";
         userInput.focus();
     });
 
-    var chips = document.querySelectorAll(".chip[data-prompt]");
-    chips.forEach(function(chip) {
-        chip.addEventListener("click", function() {
-            userInput.value = chip.getAttribute("data-prompt");
-            sendMessage();
-        });
+    document.getElementById("chip-intro").addEventListener("click", function() {
+        userInput.value = "Kendini tanıt, neler yapabilirsin?";
+        sendMessage();
     });
 
-    sendBtn.addEventListener("click", sendMessage);
-    userInput.addEventListener("keydown", function(e) {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            sendMessage();
-        }
-    });
-
-    function escapeHtml(str) {
-        return str
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;");
-    }
-
-    function formatMessage(text) {
-        var bt = String.fromCharCode(96, 96, 96);
-        var parts = text.split(bt);
-        var result = "";
-        for (var i = 0; i < parts.length; i++) {
-            if (i % 2 === 1) {
-                var lines = parts[i].split("\n");
-                if (lines.length > 1 && lines[0].trim().length < 15) {
-                    lines.shift();
-                }
-                var codeText = escapeHtml(lines.join("\n").trim());
-                result += '<pre><button type="button" class="copy-btn" onclick="copyCodeBlock(this)">Kopyala</button><code>' + codeText + '</code></pre>';
-            } else {
-                var normal = escapeHtml(parts[i]);
-                normal = normal.replace(/\*\*(.*?)\*\*/g, "<b>$1</b>");
-                normal = normal.replace(/\n/g, "<br>");
-                result += normal;
+    chatBox.addEventListener("click", function(e) {
+        if (e.target && e.target.classList.contains("copy-btn")) {
+            var codeEl = e.target.nextElementSibling;
+            if (codeEl) {
+                navigator.clipboard.writeText(codeEl.innerText);
+                e.target.innerText = "Kopyalandı!";
+                setTimeout(function() {
+                    e.target.innerText = "Kopyala";
+                }, 2000);
             }
         }
-        return result;
-    }
+    });
 
-    window.copyCodeBlock = function(btn) {
-        var code = btn.nextElementSibling.innerText;
-        navigator.clipboard.writeText(code);
-        btn.innerText = "Kopyalandı!";
-        setTimeout(function() { btn.innerText = "Kopyala"; }, 2000);
-    };
-
-    function appendMessage(sender, htmlContent) {
-        var div = document.createElement("div");
-        div.className = "msg " + sender;
-        if (sender === "bot") {
-            div.innerHTML = '<div class="bot-label">VATAN AI</div>' + htmlContent;
-        } else {
-            div.textContent = htmlContent;
-        }
-        chatBox.appendChild(div);
-        chatBox.scrollTop = chatBox.scrollHeight;
-        return div;
-    }
-
-    async function sendMessage() {
+    function sendMessage() {
         var text = userInput.value.trim();
         if (!text) return;
 
-        appendMessage("user", text);
+        appendMessage("user", text, "");
         userInput.value = "";
         sendBtn.disabled = true;
 
-        var loadingDiv = appendMessage("bot", "<i>Vatan düşünüyor...</i>");
+        var loadingDiv = document.createElement("div");
+        loadingDiv.className = "msg bot";
+        loadingDiv.innerHTML = '<div class="bot-label">VATAN AI</div><i>Vatan düşünüyor...</i>';
+        chatBox.appendChild(loadingDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+
         var apiKey = localStorage.getItem("vatan_api_key") || "";
 
-        try {
-            var response = await fetch("/api/chat", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    message: text,
-                    history: chatHistory,
-                    api_key: apiKey
-                })
+        var apiHistory = chatHistory.map(function(m) {
+            return { role: m.role, content: m.content };
+        });
+
+        fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                message: text,
+                history: apiHistory,
+                api_key: apiKey
+            })
+        })
+        .then(function(response) {
+            return response.json().then(function(data) {
+                return { ok: response.ok, data: data };
             });
-
-            var data = await response.json();
+        })
+        .then(function(res) {
             loadingDiv.remove();
-
-            if (!response.ok || data.error) {
-                appendMessage("bot", '<span style="color:#f87171;">⚠️ Hata: ' + escapeHtml(data.error || "Sunucu yanıt vermedi.") + '</span>');
+            if (!res.ok || res.data.error) {
+                var errDiv = document.createElement("div");
+                errDiv.className = "msg bot";
+                errDiv.innerHTML = '<div class="bot-label">VATAN AI</div><span style="color:#f87171;">⚠️ Hata: ' + escapeHtml(res.data.error || "Sunucu yanıt vermedi.") + '</span>';
+                chatBox.appendChild(errDiv);
             } else {
-                var botHtml = formatMessage(data.reply || "");
-                if (data.image_url) {
-                    botHtml += '<br><img src="' + data.image_url + '" class="generated-img" alt="Vatan AI Görsel">';
-                }
-                appendMessage("bot", botHtml);
-
+                var replyText = res.data.reply || "";
+                var imgUrl = res.data.image_url || "";
+                appendMessage("bot", replyText, imgUrl);
                 chatHistory.push({ role: "user", content: text });
-                chatHistory.push({ role: "assistant", content: data.reply || "" });
+                chatHistory.push({ role: "assistant", content: replyText, image_url: imgUrl });
+                saveHistory();
             }
-        } catch (err) {
+            chatBox.scrollTop = chatBox.scrollHeight;
+        })
+        .catch(function(err) {
             loadingDiv.remove();
-            appendMessage("bot", '<span style="color:#f87171;">⚠️ Bağlantı hatası: ' + escapeHtml(err.message) + '</span>');
-        } finally {
+            var errDiv = document.createElement("div");
+            errDiv.className = "msg bot";
+            errDiv.innerHTML = '<div class="bot-label">VATAN AI</div><span style="color:#f87171;">⚠️ Bağlantı hatası: ' + escapeHtml(err.message) + '</span>';
+            chatBox.appendChild(errDiv);
+        })
+        .finally(function() {
             sendBtn.disabled = false;
             userInput.focus();
-        }
+        });
     }
+
+    sendBtn.addEventListener("click", sendMessage);
+    userInput.addEventListener("keypress", function(e) {
+        if (e.key === "Enter") {
+            sendMessage();
+        }
+    });
 });
 </script>
+
 </body>
 </html>
