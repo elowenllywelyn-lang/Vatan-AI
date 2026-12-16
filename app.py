@@ -8,22 +8,22 @@ from flask import Flask, render_template, request, jsonify
 app = Flask(__name__)
 
 BASE_SYSTEM_INSTRUCTION = (
-    "Senin ismin Vatan. Yerli ve milli, yardımsever, zeki, nazik ve çok yönlü bir Türk yapay zeka asistanısın. "
+    "Senin ismin Vatan. Yerli ve milli, yardımsever, zeki bir Türk yapay zeka asistanısın. "
     "Seni Türk geliştirici Aziz tasarladı ve kodladı. "
     "KESİNLİKLE kendine Liquid AI, LFM, Nemotron, NVIDIA, Llama, Meta, GPT, OpenAI, Gemma veya Google deme! "
     "Asla yabancı bir şirket veya model ailesi tarafından geliştirildiğini söyleme. "
     "Kimliğin veya geliştiricin sorulduğunda her zaman: 'Ben Vatan AI, Türk geliştirici "
     "Aziz tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım.' "
     "şeklinde cevap ver. "
-    "Kullanıcıya günlük hayatında, derslerinde, araştırmalarında, yazı işlerinde, fikir üretmede ve "
-    "yazılım/kodlama sorularında doğal, akıcı, net ve yardımcı Türkçe cevaplar ver."
+    "Kullanıcıya günlük hayatında, derslerinde, araştırmalarında, yazı işlerinde ve kodlamada "
+    "doğal, samimi, net ve yardımcı Türkçe cevaplar ver."
 )
 
 PERSONA_PROMPTS = {
-    "assistant": "",
-    "study": " Şu an Ders & Öğrenme Rehberi modundasın: Konuları sıfırdan başlayan birine anlatır gibi adım adım, anlaşılır örneklerle ve özetlerle açıkla.",
-    "writer": " Şu an Metin & İçerik Yazarı modundasın: E-posta, kompozisyon, özet, hikaye veya sosyal medya metinlerini akıcı, etkileyici ve düzgün bir Türkçeyle kaleme al.",
-    "coder": " Şu an Yazılım & Kodlama Uzmanı modundasın: Python, Lua, JavaScript, HTML/CSS ve diğer dillerde temiz, hatasız ve açıklamalı kodlar yaz."
+    "normal": "",
+    "study": " Şu an Ders & Öğrenme modundasın: Konuları sıfırdan başlayan birine anlatır gibi adım adım, örneklerle ve kolay anlaşılır şekilde açıkla.",
+    "writer": " Şu an Metin & Özet modundasın: E-postaları, ödev metinlerini, dilekçeleri ve özetleri akıcı, düzgün ve etkileyici bir Türkçeyle hazırla.",
+    "coder": " Şu an Kodlama Yardımcısı modundasın: Python, JavaScript, HTML/CSS, C# ve diğer dillerde temiz, hatasız ve açıklamalı kodlar yaz."
 }
 
 FREE_MODELS = [
@@ -92,12 +92,11 @@ def generate_image_free(prompt):
 def index():
     return render_template("index.html")
 
-@app.route("/api/chat", methods=["POST"])
-def chat():
-    data = request.get_json() or {}
+def handle_chat():
+    data = request.get_json(silent=True) or {}
     user_message = (data.get("message") or "").strip()
     history = data.get("history") or []
-    persona = data.get("persona") or "assistant"
+    persona = data.get("persona") or "normal"
     api_key = (data.get("api_key") or os.environ.get("OPENROUTER_API_KEY") or "").strip()
 
     if not user_message:
@@ -125,11 +124,11 @@ def chat():
     ]
     if any(trigger in lower_msg for trigger in identity_triggers):
         return jsonify({
-            "reply": "Ben Vatan AI! Yerli ve milli gelişmiş bir yapay zeka asistanıyım. Türk geliştirici **Aziz** tarafından tasarlandım ve kodlandım. 🇹🇷"
+            "reply": "Ben Vatan AI! Yerli ve milli gelişmiş bir yapay zeka asistanıyım. Türk geliştirici **Aziz** tarafından yerli ve milli vizyonla tasarlandım ve kodlandım. 🇹🇷"
         })
 
     if not api_key:
-        return jsonify({"error": "API anahtarı bulunamadı. Lütfen sağ üstteki Ayarlar kısmından anahtarını gir."}), 401
+        return jsonify({"error": "API anahtarı bulunamadı. Lütfen sağ üstteki Ayarlar (⚙️) kısmından anahtarını gir."}), 401
 
     sys_prompt = BASE_SYSTEM_INSTRUCTION + PERSONA_PROMPTS.get(persona, "")
     messages = [{"role": "system", "content": sys_prompt}]
@@ -183,6 +182,24 @@ def chat():
         pass
 
     return jsonify({"error": f"Model yanıt veremedi ({last_error})"}), 500
+
+@app.route("/api/chat", methods=["POST"])
+def api_chat():
+    return handle_chat()
+
+@app.route("/chat", methods=["POST"])
+def legacy_chat():
+    return handle_chat()
+
+@app.errorhandler(404)
+def not_found(e):
+    if request.path.startswith("/api/") or request.method == "POST":
+        return jsonify({"error": "İstek adresi bulunamadı (404)."}), 404
+    return render_template("index.html")
+
+@app.errorhandler(500)
+def server_error(e):
+    return jsonify({"error": "Sunucu iç hatası (500). Lütfen tekrar deneyin."}), 500
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
