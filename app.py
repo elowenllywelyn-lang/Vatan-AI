@@ -11,11 +11,11 @@ SYSTEM_INSTRUCTION = (
     "açıklamalı ve çalışır kodlar yazabilirsin."
 )
 
-# OpenRouter üzerindeki tamamen ücretsiz modeller (biri yoğun olursa diğerine geçer)
+# OpenRouter otomatik ücretsiz model yönlendiricisi + yedek modeller
 FREE_MODELS = [
+    "openrouter/free",
     "meta-llama/llama-3.3-70b-instruct:free",
     "google/gemma-3-27b-it:free",
-    "qwen/qwen-2.5-72b-instruct:free",
 ]
 
 @app.route("/")
@@ -32,7 +32,7 @@ def chat():
     if not user_message:
         return jsonify({"error": "Boş mesaj gönderilemez."}), 400
 
-    # 1. Görsel Oluşturma Modu (/resim komutu ile - tamamen ücretsiz)
+    # 1. Görsel Oluşturma Modu (/resim komutu ile)
     if user_message.lower().startswith("/resim "):
         prompt = user_message[7:].strip()
         if not prompt:
@@ -44,7 +44,7 @@ def chat():
             "image_url": image_url
         })
 
-    # 2. Sohbet ve Python/Lua Kod Yazma Modu (OpenRouter Ücretsiz API)
+    # 2. Sohbet ve Python/Lua Kod Yazma Modu
     if not api_key:
         return jsonify({"error": "API anahtarı bulunamadı. Lütfen ayarlardan OpenRouter anahtarını gir."}), 401
 
@@ -72,16 +72,19 @@ def chat():
                 json={"model": model, "messages": messages},
                 timeout=45,
             )
-            if resp.status_code == 200:
+            if resp.status_code == 200 and resp.text.strip():
                 result = resp.json()
-                reply_text = result["choices"][0]["message"]["content"]
-                return jsonify({"reply": reply_text})
+                if "choices" in result and len(result["choices"]) > 0:
+                    reply_text = result["choices"][0]["message"]["content"]
+                    return jsonify({"reply": reply_text})
+                elif "error" in result:
+                    last_error = str(result["error"])
             else:
-                last_error = resp.text
+                last_error = f"HTTP {resp.status_code}: {resp.text[:200]}"
         except Exception as e:
             last_error = str(e)
 
-    return jsonify({"error": f"Model yanıt veremedi: {last_error}"}), 500
+    return jsonify({"error": f"Model yanıt veremedi ({last_error})"}), 500
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
