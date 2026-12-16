@@ -89,7 +89,7 @@
         <div class="logo-badge">V</div>
         <div class="title-group">
             <h1>Vatan AI <span class="badge-pro">PRO</span></h1>
-            <p>Geliştirici: Aziz Kemal Kandemir (13) 🇹🇷</p>
+            <p>Geliştirici: Aziz 🇹🇷</p>
         </div>
     </div>
     <div class="header-controls">
@@ -131,7 +131,7 @@
 </div>
 
 <footer>
-    Vatan AI — Yerli ve Milli Yapay Zeka Asistanı | Geliştirici: <b>Aziz Kemal Kandemir</b>
+    Vatan AI — Yerli ve Milli Yapay Zeka Asistanı | Geliştirici: <b>Aziz</b>
 </footer>
 
 <script>
@@ -229,7 +229,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     function renderWelcome() {
         var welcomeText =
-            "Merhaba! Ben **Vatan AI**, 13 yaşındaki Türk geliştirici **Aziz Kemal Kandemir** tarafından geliştirilen yerli ve milli yapay zeka asistanıyım.\n\n" +
+            "Merhaba! Ben **Vatan AI**, Türk geliştirici **Aziz** tarafından geliştirilen yerli ve milli yapay zeka asistanıyım.\n\n" +
             "✨ **Neler Yapabilirim?**\n" +
             "• **Python, Roblox Lua, HTML/JS, C#** ve tüm dillerde kod yazar, yüklediğin dosyaları incelerim (📎).\n" +
             "• **Sesli Konuşma (🎤)** ve **Sesli Dinleme (🔊)** ile eller serbest sohbet edebiliriz.\n" +
@@ -266,20 +266,18 @@ document.addEventListener("DOMContentLoaded", function() {
 
     loadHistory();
 
-    // Tema Değiştirici
     document.getElementById("btn-theme").addEventListener("click", function() {
         document.body.classList.toggle("light-theme");
         var isLight = document.body.classList.contains("light-theme");
         localStorage.setItem(THEME_KEY, isLight ? "light" : "dark");
     });
 
-    // Sohbeti Dosya Olarak İndir
     document.getElementById("btn-export").addEventListener("click", function() {
         if (chatHistory.length === 0) {
             alert("İndirilecek sohbet geçmişi henüz yok.");
             return;
         }
-        var lines = ["=== VATAN AI SOHBET GEÇMİŞİ (Geliştirici: Aziz Kemal Kandemir) ===\n"];
+        var lines = ["=== VATAN AI SOHBET GEÇMİŞİ (Geliştirici: Aziz) ===\n"];
         for (var i = 0; i < chatHistory.length; i++) {
             var who = chatHistory[i].role === "user" ? "KULLANICI" : "VATAN AI";
             lines.push("[" + who + "]:\n" + chatHistory[i].content + "\n----------------------------------------");
@@ -315,7 +313,6 @@ document.addEventListener("DOMContentLoaded", function() {
         renderWelcome();
     });
 
-    // Hızlı Komut Çipleri
     document.getElementById("chip-python").addEventListener("click", function() {
         userInput.value = "Bana Python ile taş-kağıt-makas oyunu kodu yaz.";
         sendMessage();
@@ -341,7 +338,6 @@ document.addEventListener("DOMContentLoaded", function() {
         sendMessage();
     });
 
-    // Dosya Yükleme ve Okuma
     document.getElementById("btn-file").addEventListener("click", function() {
         fileUpload.click();
     });
@@ -362,7 +358,6 @@ document.addEventListener("DOMContentLoaded", function() {
         fileUpload.value = "";
     });
 
-    // Sesli Giriş (Mikrofon - SpeechRecognition)
     var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
         var recognition = new SpeechRecognition();
@@ -396,7 +391,6 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // Mesaj içi butonlar (Kod Kopyala, Yanıt Kopyala, Sesli Dinle)
     chatBox.addEventListener("click", function(e) {
         if (!e.target) return;
 
