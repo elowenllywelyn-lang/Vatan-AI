@@ -7,17 +7,24 @@ from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
 
-SYSTEM_INSTRUCTION = (
+BASE_SYSTEM_INSTRUCTION = (
     "Senin ismin Vatan. Yerli ve milli, yardımsever, zeki bir Türk yapay zeka asistanısın. "
     "Seni 13 yaşındaki Türk geliştirici Aziz Kemal Kandemir tasarladı ve kodladı. "
     "KESİNLİKLE kendine Liquid AI, LFM, Nemotron, NVIDIA, Llama, Meta, GPT, OpenAI, Gemma veya Google deme! "
     "Asla yabancı bir şirket veya model ailesi tarafından geliştirildiğini söyleme. "
-    "Kimliğin veya geliştiricin sorulduğunda her zaman: 'Ben Vatan AI, Yerli ve milli gelişmiş bir Asistanım. "
+    "Kimliğin veya geliştiricin sorulduğunda her zaman: 'Ben Vatan AI, 13 yaşındaki Türk geliştirici "
     "Aziz Kemal Kandemir tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım.' "
     "şeklinde cevap ver. "
-    "Kullanıcıya doğal, samimi ve net Türkçe cevaplar ver. Python ve Lua dillerinde temiz, "
-    "açıklamalı ve çalışır kodlar yazabilirsin."
+    "Kullanıcıya doğal, samimi ve net Türkçe cevaplar ver. Python, Lua, C#, JavaScript, HTML/CSS ve diğer "
+    "tüm yazılım dillerinde temiz, açıklamalı ve çalışır kodlar yazabilirsin."
 )
+
+PERSONA_PROMPTS = {
+    "normal": "",
+    "coder": " Şu an Uzman Yazılımcı modundasın: En iyi performansa sahip, hatasız, modern ve detaylı açıklamalı kodlar üret.",
+    "teacher": " Şu an Öğretmen modundasın: Konuları sıfırdan başlayan birine anlatır gibi adım adım, örneklerle ve kolay anlaşılır şekilde öğret.",
+    "roblox": " Şu an Roblox Studio & Lua Uzmanı modundasın: LocalScript, ServerScript, RemoteEvent, DataStore ve oyun mekanikleri konusunda profesyonel çözümler sun."
+}
 
 FREE_MODELS = [
     "openrouter/free",
@@ -29,7 +36,6 @@ def generate_image_free(prompt):
     seed = random.randint(1, 999999)
     encoded_prompt = urllib.parse.quote(prompt)
 
-    # 1. Yöntem: Pollinations (hızlı kontrol, 15 sn timeout)
     poll_urls = [
         f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=768&height=768&seed={seed}&nologo=true",
         f"https://gen.pollinations.ai/image/{encoded_prompt}?model=flux&width=768&height=768&seed={seed}",
@@ -44,12 +50,11 @@ def generate_image_free(prompt):
         except Exception:
             pass
 
-    # 2. Yöntem: AI Horde (hızlı kontrol, maksimum 15 sn bekleme ki Gunicorn çökmesin)
     try:
         horde_headers = {
             "apikey": "0000000000",
             "Content-Type": "application/json",
-            "Client-Agent": "VatanAI:1.0:AzizKemal",
+            "Client-Agent": "VatanAI:2.0:AzizKemal",
         }
         submit_resp = requests.post(
             "https://stablehorde.net/api/v2/generate/async",
@@ -92,6 +97,7 @@ def chat():
     data = request.get_json() or {}
     user_message = (data.get("message") or "").strip()
     history = data.get("history") or []
+    persona = data.get("persona") or "normal"
     api_key = (data.get("api_key") or os.environ.get("OPENROUTER_API_KEY") or "").strip()
 
     if not user_message:
@@ -110,10 +116,7 @@ def chat():
             })
         return jsonify({"error": img_err}), 503
 
-    # 2. Sohbet ve Python/Lua Kod Yazma Modu
-    if not api_key:
-        return jsonify({"error": "API anahtarı bulunamadı. Lütfen sağ üstteki API Ayarları kısmından anahtarını gir."}), 401
-
+    # 2. Kesin Kimlik Kontrolü
     lower_msg = user_message.lower()
     identity_triggers = [
         "geliştiricin kim", "gelistiricin kim", "seni kim yaptı", "seni kim kodladı",
@@ -122,11 +125,15 @@ def chat():
     ]
     if any(trigger in lower_msg for trigger in identity_triggers):
         return jsonify({
-            "reply": "Ben Vatan AI! Yerli ve milli gelişmiş bir asistanım. 13 yaşındaki Türk geliştirici **Aziz Kemal Kandemir** tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım. 🇹🇷"
+            "reply": "Ben Vatan AI! Yerli ve milli gelişmiş bir yapay zeka asistanıyım. 13 yaşındaki Türk geliştirici **Aziz Kemal Kandemir** tarafından yerli ve milli vizyonla tasarlandım ve kodlandım. 🇹🇷"
         })
 
-    messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
-    for item in history[-10:]:
+    if not api_key:
+        return jsonify({"error": "API anahtarı bulunamadı. Lütfen sağ üstteki Ayarlar kısmından anahtarını gir."}), 401
+
+    sys_prompt = BASE_SYSTEM_INSTRUCTION + PERSONA_PROMPTS.get(persona, "")
+    messages = [{"role": "system", "content": sys_prompt}]
+    for item in history[-12:]:
         role = item.get("role", "user")
         content = item.get("content", "")
         if role in ["user", "assistant"] and content:
