@@ -1,26 +1,20 @@
-# Vatan AI — Yerli ve Milli Türk Yapay Zeka Web Uygulaması
+[README (1).md](https://github.com/user-attachments/files/36498483/README.1.md)
+# Vatan AI
 
-Bu proje, ücretsiz Google Gemini API (`gemini-4-hydrogen` ve `gemini-3.1-flash-lite-image`) kullanarak çalışan tam kapsamlı bir sohbet, kod üretimi (Python & Lua) ve görsel oluşturma web uygulamasıdır.
+Flask ile yazılmış Türkçe yapay zeka asistanı. Sohbet için OpenRouter'daki ücretsiz modelleri (yedek: Pollinations), görseller için Pollinations ve Stable Horde kullanır.
 
-## Kurulum ve Çalıştırma
+## Yerelde çalıştırma
 
-1. Proje klasörünüzü aşağıdaki gibi düzenleyin:
-   ```text
-   vatan-ai/
-   ├── app.py
-   └── templates/
-       └── index.html
-   ```
-   *(Not: İndirdiğiniz `index.html` dosyasını `templates` adlı bir klasörün içine yerleştirin.)*
+```bash
+pip install -r requirements.txt
+export OPENROUTER_API_KEY=sk-or-...   # ya da anahtarı sitedeki Ayarlar'dan gir
+python app.py
+```
 
-2. Gerekli Python paketlerini kurun:
-   ```bash
-   pip install -U flask google-genai
-   ```
+Tarayıcıda http://127.0.0.1:5000 adresini aç.
 
-3. Sunucuyu başlatın:
-   ```bash
-   python app.py
-   ```
+## Render
 
-4. Tarayıcınızda **http://127.0.0.1:5000** adresini açın, **API Ayarları** bölümüne Google AI Studio'dan aldığınız ücretsiz API anahtarını yapıştırın ve kullanmaya başlayın.
+- Build Command: `pip install -r requirements.txt`
+- Start Command: `gunicorn app:app --timeout 120 --threads 4`
+- Environment: `OPENROUTER_API_KEY` (isteğe bağlı: `PER_IP_LIMIT`, `GLOBAL_LIMIT`)
