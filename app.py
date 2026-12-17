@@ -1,6 +1,10 @@
 import os
+import re
+import time
 import base64
 import random
+import threading
+from collections import defaultdict, deque
 import urllib.parse
 import requests
 from flask import Flask, render_template, request, jsonify
@@ -70,7 +74,6 @@ def generate_image_free(prompt):
         if submit_resp.status_code in [200, 202]:
             gen_id = submit_resp.json().get("id")
             if gen_id:
-                import time
                 for _ in range(7):
                     time.sleep(2)
                     check_resp = requests.get(
@@ -88,6 +91,76 @@ def generate_image_free(prompt):
 
     return None, "Ücretsiz görsel sunucuları şu an çok yoğun. Lütfen birkaç saniye sonra tekrar dene."
 
+LENGTH_PROMPTS = {
+    "short": " Yanıtların kısa ve öz olsun.",
+    "balanced": "",
+    "detailed": " Yanıtların detaylı ve kapsamlı olsun.",
+}
+
+TONE_PROMPTS = {
+    "friendly": " Samimi ve yardımsever bir üslup kullan.",
+    "formal": " Resmi ve ciddi bir üslup kullan.",
+    "academic": " Akademik ve teknik bir üslup kullan.",
+}
+
+
+def read_settings(data):
+    s = data.get("settings")
+    if not isinstance(s, dict):
+        s = {}
+    extra = LENGTH_PROMPTS.get(str(s.get("response_length")), "")
+    extra += TONE_PROMPTS.get(str(s.get("tone")), "")
+    custom = str(s.get("custom_instructions") or "").strip()[:2000]
+    if custom:
+        extra += "\nKullanıcının özel talimatları:\n" + custom
+    try:
+        temperature = float(s.get("temperature", 0.7))
+    except (TypeError, ValueError):
+        temperature = 0.7
+    if not 0.1 <= temperature <= 1.3:
+        temperature = 0.7
+    return extra, temperature
+
+
+# Yalnızca asistanın kendisi hakkındaki sorular
+IDENTITY_RE = re.compile(
+    r"\b(seni kim (yaptı|kodladı|yarattı|geliştirdi|gelistirdi|tasarladı)"
+    r"|kim (yaptı|kodladı|yarattı|geliştirdi|gelistirdi|tasarladı) seni"
+    r"|(geliştiricin|gelistiricin|sahibin|yaratıcın|yaraticin|yapımcın|yapimcin) kim)\b"
+)
+
+
+def is_identity_question(text):
+    normalized = text.replace("İ", "i").replace("I", "ı").lower()
+    return bool(IDENTITY_RE.search(normalized) or IDENTITY_RE.search(text.lower()))
+
+
+# Sunucu anahtarını ve ücretsiz servisleri korumak için basit hız sınırı
+PER_IP_LIMIT = int(os.environ.get("PER_IP_LIMIT", 10))   # dakikada, kişi başı
+GLOBAL_LIMIT = int(os.environ.get("GLOBAL_LIMIT", 40))   # dakikada, toplam
+_hits = defaultdict(deque)
+_hits_lock = threading.Lock()
+
+
+def rate_limited():
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    ip = forwarded.split(",")[0].strip() or request.remote_addr or "?"
+    now = time.time()
+    with _hits_lock:
+        for key in list(_hits):
+            q = _hits[key]
+            while q and now - q[0] > 60:
+                q.popleft()
+            if not q:
+                del _hits[key]
+        mine, total = _hits["ip:" + ip], _hits["global"]
+        if len(mine) >= PER_IP_LIMIT or len(total) >= GLOBAL_LIMIT:
+            return True
+        mine.append(now)
+        total.append(now)
+    return False
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -97,13 +170,18 @@ def handle_chat():
     user_message = (data.get("message") or "").strip()
     history = data.get("history") or []
     persona = data.get("persona") or "normal"
-    api_key = (data.get("api_key") or os.environ.get("OPENROUTER_API_KEY") or "").strip()
+    own_key = (data.get("api_key") or "").strip()
+    api_key = (own_key or os.environ.get("OPENROUTER_API_KEY") or "").strip()
 
     if not user_message:
         return jsonify({"error": "Boş mesaj gönderilemez."}), 400
 
+    is_image = user_message.lower().startswith("/resim ")
+    if (is_image or not own_key) and rate_limited():
+        return jsonify({"error": "Çok fazla istek gönderildi. Lütfen bir dakika sonra tekrar dene."}), 429
+
     # 1. Görsel Oluşturma Modu (/resim komutu ile)
-    if user_message.lower().startswith("/resim "):
+    if is_image:
         prompt = user_message[7:].strip()
         if not prompt:
             return jsonify({"error": "Lütfen çizmek istediğin şeyi yaz."}), 400
@@ -116,13 +194,7 @@ def handle_chat():
         return jsonify({"error": img_err}), 503
 
     # 2. Kesin Kimlik Kontrolü
-    lower_msg = user_message.lower()
-    identity_triggers = [
-        "geliştiricin kim", "gelistiricin kim", "seni kim yaptı", "seni kim kodladı",
-        "seni kim yarattı", "sahibin kim", "yaratıcın kim", "yaraticin kim",
-        "kim geliştirdi", "kim gelistirdi", "yapımcın kim", "yapimcin kim"
-    ]
-    if any(trigger in lower_msg for trigger in identity_triggers):
+    if is_identity_question(user_message):
         return jsonify({
             "reply": "Ben Vatan AI! Yerli ve milli gelişmiş bir yapay zeka asistanıyım. Türk geliştirici **Aziz** tarafından yerli ve milli vizyonla tasarlandım ve kodlandım. 🇹🇷"
         })
@@ -131,6 +203,8 @@ def handle_chat():
         return jsonify({"error": "API anahtarı bulunamadı. Lütfen sağ üstteki Ayarlar (⚙️) kısmından anahtarını gir."}), 401
 
     sys_prompt = BASE_SYSTEM_INSTRUCTION + PERSONA_PROMPTS.get(persona, "")
+    extra_prompt, temperature = read_settings(data)
+    sys_prompt += extra_prompt
     messages = [{"role": "system", "content": sys_prompt}]
     for item in history[-12:]:
         role = item.get("role", "user")
@@ -149,13 +223,17 @@ def handle_chat():
     api_endpoint = "https://openrouter.ai/api/v1/chat/completions"
 
     last_error = "OpenRouter boş yanıt döndürdü."
+    deadline = time.time() + 75
     for model in FREE_MODELS:
+        remaining = deadline - time.time()
+        if remaining < 5:
+            break
         try:
             resp = requests.post(
                 api_endpoint,
                 headers=headers,
-                json={"model": model, "messages": messages},
-                timeout=20,
+                json={"model": model, "messages": messages, "temperature": temperature},
+                timeout=min(20, remaining),
             )
             if resp.status_code == 200 and resp.text.strip():
                 result = resp.json()
