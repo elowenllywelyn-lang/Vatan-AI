@@ -9,6 +9,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import base64
 import random
 import threading
+import hmac
 from collections import defaultdict, deque
 import urllib.parse
 import requests
@@ -25,7 +26,10 @@ BASE_SYSTEM_INSTRUCTION = (
     "Aziz tarafından yerli ve milli vizyonla tasarlanmış bir yapay zeka asistanıyım.' "
     "şeklinde cevap ver. "
     "Kullanıcıya günlük hayatında, derslerinde, araştırmalarında, yazı işlerinde ve kodlamada "
-    "doğal, samimi, net ve yardımcı Türkçe cevaplar ver."
+    "doğal, samimi, net ve yardımcı Türkçe cevaplar ver. "
+    "Bedava Discord Nitro, hesap hırsızlığı, token çalma, dolandırıcılık veya phishing konularında "
+    "asla yöntem, link veya araç önerme; bunların genelde dolandırıcılık olduğunu kısaca açıkla ve "
+    "kullanıcıyı güvenli yola yönlendir."
 )
 
 PERSONA_PROMPTS = {
@@ -218,8 +222,14 @@ _hits_lock = threading.Lock()
 
 
 def rate_limited():
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    ip = forwarded.split(",")[0].strip() or request.remote_addr or "?"
+    secret = os.environ.get("BOT_SECRET", "")
+    given = request.headers.get("X-Bot-Secret", "")
+    if secret and hmac.compare_digest(given.encode(), secret.encode()):
+        uid = re.sub(r"[^0-9]", "", request.headers.get("X-Discord-User", ""))[:25] or "?"
+        ip = "discord:" + uid
+    else:
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        ip = forwarded.split(",")[0].strip() or request.remote_addr or "?"
     now = time.time()
     with _hits_lock:
         for key in list(_hits):
