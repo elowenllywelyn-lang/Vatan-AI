@@ -319,7 +319,7 @@
 
                 <div class="tab-pane" id="tab-data">
                     <h4>Veri ve Gizlilik Kontrolü</h4>
-                    <p class="desc">Sohbet geçmişin yalnızca kendi tarayıcında saklanır.</p>
+                    <p class="desc">Sohbet geçmişin kendi tarayıcında saklanır. Yanıt üretmek için mesajların OpenRouter'a (yedek olarak Pollinations'a), görsel istekleri Pollinations veya Stable Horde'a gönderilir. Özel veya hassas bilgi yazma.</p>
 
                     <div class="setting-group toggle-row">
                         <div>
@@ -643,7 +643,13 @@ function renderWelcome() {
 function saveHistory() {
     if (!userSettings.save_history) return;
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory));
+        var toSave = chatHistory.map(function(m) {
+            if (m.image_url && m.image_url.indexOf("data:") === 0) {
+                return { role: m.role, content: m.content + " (görsel kaydedilmedi, saklamak için indir)" };
+            }
+            return m;
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
     } catch (e) {}
 }
 
