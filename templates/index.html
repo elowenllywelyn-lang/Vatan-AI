@@ -136,6 +136,12 @@
         .btn-save-settings { background: var(--accent); color: #fff; border: none; padding: 9px 22px; border-radius: 9px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
         .btn-save-settings:hover { background: var(--accent-hover); }
 
+        .auth-box { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 18px; width: 100%; max-width: 360px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+        .auth-head { display: flex; justify-content: space-between; align-items: center; }
+        .auth-box small { color: var(--text-muted); text-align: center; font-size: 11.5px; }
+        .auth-switch { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 13px; }
+        #auth-error { color: #ef4444; font-size: 12.5px; }
+        #auth-error:empty { display: none; }
         .main-area { flex: 1; display: flex; min-height: 0; position: relative; }
         .chat-column { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
         #chat-sidebar { width: 250px; flex-shrink: 0; background: var(--bg-panel); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 12px; gap: 10px; }
@@ -184,8 +190,24 @@
         <button type="button" class="btn-top" onclick="toggleSidebar()" title="Sohbetler">💬 Sohbetler</button>
         <button type="button" class="btn-top" onclick="newChat()" title="Yeni Sohbet">➕ Yeni</button>
         <button type="button" class="btn-top" onclick="openSettings()" title="Ayarlar">⚙️ Ayarlar</button>
+        <button type="button" class="btn-top" id="btn-account" onclick="accountClick()" style="display:none;">👤 Giriş yap</button>
     </div>
 </header>
+
+<div class="modal-overlay" id="auth-modal">
+    <form class="auth-box" onsubmit="submitAuth(event)">
+        <div class="auth-head">
+            <h3 id="auth-title"></h3>
+            <button type="button" class="modal-close" onclick="closeAuth()">✕</button>
+        </div>
+        <input class="setting-input" id="auth-user" placeholder="Kullanıcı adı" autocomplete="username" autocapitalize="none" required>
+        <input class="setting-input" id="auth-pass" type="password" placeholder="Şifre (en az 8 karakter)" autocomplete="current-password" required>
+        <div id="auth-error"></div>
+        <button type="submit" class="btn-save-settings" id="auth-submit"></button>
+        <button type="button" class="auth-switch" id="auth-switch" onclick="openAuth(!registering)"></button>
+        <small>Şifre sıfırlama yok, şifreni unutma.</small>
+    </form>
+</div>
 
 <div class="main-area">
 <aside id="chat-sidebar">
@@ -349,7 +371,7 @@
 
                 <div class="tab-pane" id="tab-data">
                     <h4>Veri ve Gizlilik Kontrolü</h4>
-                    <p class="desc">Sohbet geçmişin kendi tarayıcında saklanır. Yanıt üretmek için mesajların OpenRouter'a (yedek olarak Pollinations'a), internette arama açıkken mesajın Tavily'ye, görsel istekleri Pollinations veya Stable Horde'a gönderilir. Özel veya hassas bilgi yazma.</p>
+                    <p class="desc">Üye değilsen sohbet geçmişin kendi tarayıcında, giriş yaptıysan Vatan AI veritabanında saklanır. Yanıt üretmek için mesajların OpenRouter'a (yedek olarak Pollinations'a), internette arama açıkken mesajın Tavily'ye, görsel istekleri Pollinations veya Stable Horde'a gönderilir. Özel veya hassas bilgi yazma.</p>
 
                     <div class="setting-group toggle-row">
                         <div>
@@ -398,6 +420,131 @@ var activeId = null;
 var chatHistory = [];
 var busy = false;
 var webOn = false;
+var account = null;
+var synced = {};
+var syncQueue = Promise.resolve();
+var registering = false;
+
+function cleanMessages(messages) {
+    return messages.map(function(m) {
+        if (m.image_url && m.image_url.indexOf("data:") === 0) {
+            return { role: m.role, content: m.content + " (görsel kaydedilmedi, saklamak için indir)" };
+        }
+        return m;
+    });
+}
+
+function api(method, url, body) {
+    return fetch(url, {
+        method: method,
+        headers: { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body)
+    }).then(function(r) {
+        return r.json().catch(function() { return {}; }).then(function(d) {
+            if (!r.ok) throw new Error(d.error || "Sunucu yanıt vermedi.");
+            return d;
+        });
+    });
+}
+
+function syncChats() {
+    syncQueue = syncQueue.then(function() {
+        var jobs = [], alive = {};
+        chats.forEach(function(c) {
+            alive[c.id] = true;
+            if (c.messages.length === 0) return;
+            var body = { title: c.title, messages: cleanMessages(c.messages) };
+            var snap = JSON.stringify(body);
+            if (synced[c.id] === snap) return;
+            jobs.push(api("PUT", "/api/chats/" + c.id, body).then(function() { synced[c.id] = snap; }));
+        });
+        Object.keys(synced).forEach(function(id) {
+            if (alive[id]) return;
+            jobs.push(api("DELETE", "/api/chats/" + id).then(function() { delete synced[id]; }));
+        });
+        return Promise.all(jobs);
+    }).catch(function(e) {
+        alert("Sohbet hesabına kaydedilemedi: " + e.message);
+    });
+    return syncQueue;
+}
+
+function loadAccountChats() {
+    return api("GET", "/api/chats").then(function(d) {
+        var guest = chats.filter(function(c) { return c.messages.length > 0; });
+        chats = d.chats;
+        synced = {};
+        chats.forEach(function(c) {
+            synced[c.id] = JSON.stringify({ title: c.title, messages: cleanMessages(c.messages) });
+        });
+        if (guest.length && confirm("Bu tarayıcıdaki " + guest.length + " sohbet hesabına taşınsın mı?")) {
+            chats = guest.concat(chats);
+            syncChats().then(function() {
+                if (guest.every(function(c) { return synced[c.id]; })) {
+                    localStorage.removeItem(CHATS_KEY);
+                    localStorage.removeItem(STORAGE_KEY);
+                }
+            });
+        }
+        var fresh = makeChat();
+        chats.unshift(fresh);
+        showChat(fresh.id);
+    });
+}
+
+function setAccount(name) {
+    account = name;
+    var b = document.getElementById("btn-account");
+    b.style.display = "";
+    b.textContent = name ? "👤 " + name + " (çıkış)" : "👤 Giriş yap";
+}
+
+function initAccount() {
+    api("GET", "/api/me").then(function(d) {
+        if (!d.enabled) return;
+        setAccount(d.username);
+        if (d.username) return loadAccountChats();
+    }).catch(function() {});
+}
+
+function accountClick() {
+    if (busy) return;
+    if (!account) { openAuth(false); return; }
+    if (!confirm("Çıkış yapılsın mı?")) return;
+    syncQueue.then(function() { return api("POST", "/api/logout", {}); })
+        .then(function() { location.reload(); })
+        .catch(function(e) { alert(e.message); });
+}
+
+function openAuth(reg) {
+    registering = reg;
+    document.getElementById("auth-title").textContent = reg ? "Üye ol" : "Giriş yap";
+    document.getElementById("auth-submit").textContent = reg ? "Üye ol" : "Giriş yap";
+    document.getElementById("auth-switch").textContent = reg ? "Hesabın var mı? Giriş yap" : "Hesabın yok mu? Üye ol";
+    document.getElementById("auth-error").textContent = "";
+    document.getElementById("auth-modal").style.display = "flex";
+}
+
+function closeAuth() {
+    document.getElementById("auth-modal").style.display = "none";
+    document.getElementById("auth-pass").value = "";
+}
+
+function submitAuth(e) {
+    e.preventDefault();
+    var btn = document.getElementById("auth-submit");
+    btn.disabled = true;
+    api("POST", registering ? "/api/register" : "/api/login", {
+        username: document.getElementById("auth-user").value,
+        password: document.getElementById("auth-pass").value
+    }).then(function(d) {
+        closeAuth();
+        setAccount(d.username);
+        return loadAccountChats();
+    }).catch(function(err) {
+        document.getElementById("auth-error").textContent = err.message;
+    }).finally(function() { btn.disabled = false; });
+}
 
 function toggleWeb() {
     webOn = !webOn;
@@ -790,6 +937,7 @@ function renderWelcome() {
 }
 
 function saveHistory() {
+    if (account) { syncChats(); return; }
     if (!userSettings.save_history) return;
     try {
         var toSave = chats.map(function(c) {
@@ -966,6 +1114,7 @@ function sendMessage() {
 applyVisualSettings();
 populateSettingsForm();
 loadHistory();
+initAccount();
 </script>
 
 </body>
