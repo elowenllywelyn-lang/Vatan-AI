@@ -1,6 +1,11 @@
 import os
 import re
+import json
 import time
+from datetime import timedelta
+import psycopg
+from flask import session
+from werkzeug.security import generate_password_hash, check_password_hash
 import base64
 import random
 import threading
@@ -269,6 +274,157 @@ def search_prompt(results):
     for i, x in enumerate(results, 1):
         lines.append(f"[{i}] {x['title']}\n{x['url']}\n{x['content']}")
     return "\n\n".join(lines)
+
+
+# ---------- Üyelik sistemi (Postgres) ----------
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
+ACCOUNTS_ON = bool(DATABASE_URL and SECRET_KEY)
+app.secret_key = SECRET_KEY or None
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
+_db_ready = False
+MAX_CHATS_PER_USER = 200
+
+
+def db():
+    global _db_ready
+    conn = psycopg.connect(DATABASE_URL, connect_timeout=10)
+    if not _db_ready:
+        with conn.transaction():
+            conn.execute("""CREATE TABLE IF NOT EXISTS users (
+                id SERIAL PRIMARY KEY,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS chats (
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                id TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                messages JSONB NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                PRIMARY KEY (user_id, id))""")
+        conn.commit()
+        _db_ready = True
+    return conn
+
+
+@app.errorhandler(psycopg.Error)
+def db_error(e):
+    print("Veritabanı hatası:", type(e).__name__, flush=True)
+    return jsonify({"error": "Veritabanına ulaşılamadı. Lütfen biraz sonra tekrar dene."}), 503
+
+
+@app.route("/api/me")
+def me():
+    return jsonify({"enabled": ACCOUNTS_ON, "username": session.get("username") if ACCOUNTS_ON else None})
+
+
+def read_credentials():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
+    return str(data.get("username") or "").strip().lower(), str(data.get("password") or "")
+
+
+def start_session(user_id, username):
+    session.clear()
+    session.permanent = True
+    session["user_id"] = user_id
+    session["username"] = username
+    return jsonify({"username": username})
+
+
+@app.route("/api/register", methods=["POST"])
+def register():
+    if not ACCOUNTS_ON:
+        return jsonify({"error": "Üyelik sistemi kapalı."}), 503
+    if rate_limited():
+        return jsonify({"error": "Çok fazla deneme. Bir dakika sonra tekrar dene."}), 429
+    username, password = read_credentials()
+    if not re.fullmatch(r"[a-z0-9_.]{3,30}", username):
+        return jsonify({"error": "Kullanıcı adı 3-30 karakter olmalı (İngilizce harf, rakam, _ ve .)"}), 400
+    if not 8 <= len(password) <= 128:
+        return jsonify({"error": "Şifre en az 8 karakter olmalı."}), 400
+    with db() as conn:
+        row = conn.execute(
+            "INSERT INTO users (username, password_hash) VALUES (%s, %s) "
+            "ON CONFLICT (username) DO NOTHING RETURNING id",
+            (username, generate_password_hash(password, method="pbkdf2:sha256")),
+        ).fetchone()
+    if not row:
+        return jsonify({"error": "Bu kullanıcı adı alınmış."}), 409
+    return start_session(row[0], username)
+
+
+@app.route("/api/login", methods=["POST"])
+def login():
+    if not ACCOUNTS_ON:
+        return jsonify({"error": "Üyelik sistemi kapalı."}), 503
+    if rate_limited():
+        return jsonify({"error": "Çok fazla deneme. Bir dakika sonra tekrar dene."}), 429
+    username, password = read_credentials()
+    with db() as conn:
+        row = conn.execute("SELECT id, password_hash FROM users WHERE username = %s", (username,)).fetchone()
+    if not row or len(password) > 128 or not check_password_hash(row[1], password):
+        return jsonify({"error": "Kullanıcı adı veya şifre yanlış."}), 401
+    return start_session(row[0], username)
+
+
+@app.route("/api/logout", methods=["POST"])
+def logout():
+    if ACCOUNTS_ON:
+        session.clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/chats")
+def list_chats():
+    uid = session.get("user_id") if ACCOUNTS_ON else None
+    if not uid:
+        return jsonify({"error": "Giriş yapmalısın."}), 401
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT id, title, messages FROM chats WHERE user_id = %s ORDER BY created_at DESC", (uid,)
+        ).fetchall()
+    return jsonify({"chats": [{"id": r[0], "title": r[1], "messages": r[2]} for r in rows]})
+
+
+@app.route("/api/chats/<chat_id>", methods=["PUT", "DELETE"])
+def change_chat(chat_id):
+    uid = session.get("user_id") if ACCOUNTS_ON else None
+    if not uid:
+        return jsonify({"error": "Giriş yapmalısın."}), 401
+    if not re.fullmatch(r"[a-z0-9]{1,40}", chat_id):
+        return jsonify({"error": "Geçersiz sohbet."}), 400
+    if request.method == "DELETE":
+        with db() as conn:
+            conn.execute("DELETE FROM chats WHERE user_id = %s AND id = %s", (uid, chat_id))
+        return jsonify({"ok": True})
+    data = request.get_json(silent=True)
+    messages = data.get("messages") if isinstance(data, dict) else None
+    if not isinstance(messages, list):
+        return jsonify({"error": "Geçersiz sohbet."}), 400
+    raw = json.dumps(messages)
+    if len(raw) > 1_000_000 or "\\u0000" in raw:
+        return jsonify({"error": "Bu sohbet kaydedilemeyecek kadar büyük ya da geçersiz."}), 413
+    title = str(data.get("title") or "").replace("\x00", "")[:100]
+    with db() as conn:
+        count = conn.execute(
+            "SELECT count(*) FROM chats WHERE user_id = %s AND id <> %s", (uid, chat_id)
+        ).fetchone()[0]
+        if count >= MAX_CHATS_PER_USER:
+            return jsonify({"error": "Sohbet sınırına ulaştın, eski sohbetlerden sil."}), 409
+        conn.execute(
+            "INSERT INTO chats (user_id, id, title, messages) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (user_id, id) DO UPDATE SET title = EXCLUDED.title, messages = EXCLUDED.messages",
+            (uid, chat_id, title, raw),
+        )
+    return jsonify({"ok": True})
 
 
 @app.route("/")
