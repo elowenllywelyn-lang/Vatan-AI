@@ -133,7 +133,23 @@
         .btn-save-settings { background: var(--accent); color: #fff; border: none; padding: 9px 22px; border-radius: 9px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
         .btn-save-settings:hover { background: var(--accent-hover); }
 
+        .main-area { flex: 1; display: flex; min-height: 0; position: relative; }
+        .chat-column { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+        #chat-sidebar { width: 250px; flex-shrink: 0; background: var(--bg-panel); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 12px; gap: 10px; }
+        body.sidebar-closed #chat-sidebar { display: none; }
+        .new-chat-btn { background: var(--accent); color: #fff; border: none; padding: 10px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+        .new-chat-btn:hover { background: var(--accent-hover); }
+        #chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+        .chat-item { display: flex; align-items: center; border-radius: 10px; border: 1px solid transparent; }
+        .chat-item:hover { background: var(--bg-card); }
+        .chat-item.active { background: var(--bg-card); border-color: var(--accent); }
+        .chat-open { flex: 1; min-width: 0; background: transparent; border: none; color: var(--text-main); text-align: left; padding: 9px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-act { background: transparent; border: none; padding: 7px 5px; cursor: pointer; font-size: 12px; opacity: 0.6; }
+        .chat-act:hover { opacity: 1; }
+        body.busy #chat-sidebar { opacity: 0.55; }
+
         @media (max-width: 640px) {
+            #chat-sidebar { position: absolute; top: 0; bottom: 0; left: 0; z-index: 100; box-shadow: 4px 0 20px rgba(0,0,0,0.4); }
             .settings-body { flex-direction: column; }
             .settings-sidebar { width: 100%; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border-color); padding: 8px; }
             .tab-btn { white-space: nowrap; padding: 8px 10px; font-size: 12.5px; }
@@ -162,11 +178,18 @@
             <option value="writer">✍️ Yazı & Özet</option>
             <option value="coder">💻 Kodlama Yardımcısı</option>
         </select>
-        <button type="button" class="btn-top" onclick="resetChat()" title="Yeni Sohbet">➕ Yeni</button>
+        <button type="button" class="btn-top" onclick="toggleSidebar()" title="Sohbetler">💬 Sohbetler</button>
+        <button type="button" class="btn-top" onclick="newChat()" title="Yeni Sohbet">➕ Yeni</button>
         <button type="button" class="btn-top" onclick="openSettings()" title="Ayarlar">⚙️ Ayarlar</button>
     </div>
 </header>
 
+<div class="main-area">
+<aside id="chat-sidebar">
+    <button type="button" class="new-chat-btn" onclick="newChat()">➕ Yeni sohbet</button>
+    <div id="chat-list"></div>
+</aside>
+<div class="chat-column">
 <div id="chat-box">
     <div class="welcome-container" id="welcome-screen">
         <h2>Merhaba, ben Vatan AI 🇹🇷</h2>
@@ -200,6 +223,9 @@
         <input type="text" id="user-input" placeholder="Vatan'a bir şey sor veya görsel çizmek için /resim yaz..." onkeydown="if(event.key==='Enter' && userSettings.enter_send){ sendMessage(); }">
         <button type="button" id="send-btn" onclick="sendMessage()">Gönder</button>
     </div>
+</div>
+
+</div>
 </div>
 
 <footer>
@@ -362,7 +388,11 @@
 <script>
 var STORAGE_KEY = "vatan_ai_daily_history_v1";
 var SETTINGS_KEY = "vatan_ai_user_settings_v1";
+var CHATS_KEY = "vatan_ai_chats_v2";
+var chats = [];
+var activeId = null;
 var chatHistory = [];
+var busy = false;
 
 var defaultSettings = {
     custom_instructions: "",
@@ -452,6 +482,9 @@ function saveSettings() {
     localStorage.setItem("vatan_api_key", userSettings.api_key);
     if (!userSettings.save_history) {
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(CHATS_KEY);
+    } else {
+        saveHistory();
     }
     applyVisualSettings();
     closeSettings();
@@ -477,23 +510,107 @@ function exportChatHistory() {
     URL.revokeObjectURL(url);
 }
 
-function clearAllData() {
-    if (!confirm("Tüm sohbet geçmişi kalıcı olarak silinsin mi?")) return;
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    chatHistory = [];
-    localStorage.removeItem(STORAGE_KEY);
-    renderWelcome();
-    document.getElementById("settings-save-msg").textContent = "✓ Tüm sohbet geçmişi silindi.";
+function makeChat(messages) {
+    return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), title: "", messages: messages || [] };
 }
 
-function resetChat() {
-    if (chatHistory.length > 0 && !confirm("Mevcut sohbet temizlensin ve yeni sohbet başlatılsın mı?")) {
-        return;
-    }
+function titleFrom(text) {
+    var t = String(text || "").split(/\s+/).join(" ").trim();
+    return t.length > 40 ? t.substring(0, 40) + "…" : t;
+}
+
+function renderChatList() {
+    var list = document.getElementById("chat-list");
+    list.innerHTML = "";
+    chats.forEach(function(c) {
+        var row = document.createElement("div");
+        row.className = "chat-item" + (c.id === activeId ? " active" : "");
+        var open = document.createElement("button");
+        open.type = "button";
+        open.className = "chat-open";
+        open.textContent = c.title || "Yeni sohbet";
+        open.title = open.textContent;
+        open.onclick = function() { switchChat(c.id); };
+        var edit = document.createElement("button");
+        edit.type = "button"; edit.className = "chat-act"; edit.textContent = "✏️"; edit.title = "Adını değiştir";
+        edit.onclick = function() { renameChat(c.id); };
+        var del = document.createElement("button");
+        del.type = "button"; del.className = "chat-act"; del.textContent = "🗑️"; del.title = "Sil";
+        del.onclick = function() { deleteChat(c.id); };
+        row.appendChild(open); row.appendChild(edit); row.appendChild(del);
+        list.appendChild(row);
+    });
+}
+
+function showChat(id) {
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    chatHistory = [];
+    var c = chats.filter(function(x) { return x.id === id; })[0];
+    activeId = c.id;
+    chatHistory = c.messages;
+    if (chatHistory.length === 0) {
+        renderWelcome();
+    } else {
+        document.getElementById("chat-box").innerHTML = "";
+        chatHistory.forEach(function(m) {
+            appendMessage(m.role === "user" ? "user" : "bot", m.content || "", m.image_url || "");
+        });
+    }
+    renderChatList();
+}
+
+function closeSidebarOnMobile() {
+    if (window.innerWidth <= 640) document.body.classList.add("sidebar-closed");
+}
+
+function toggleSidebar() {
+    document.body.classList.toggle("sidebar-closed");
+}
+
+function switchChat(id) {
+    if (busy) return;
+    showChat(id);
+    saveHistory();
+    closeSidebarOnMobile();
+}
+
+function newChat() {
+    if (busy) return;
+    var empty = chats.filter(function(c) { return c.messages.length === 0; })[0];
+    if (!empty) {
+        empty = makeChat();
+        chats.unshift(empty);
+    }
+    switchChat(empty.id);
+    document.getElementById("user-input").focus();
+}
+
+function renameChat(id) {
+    if (busy) return;
+    var c = chats.filter(function(x) { return x.id === id; })[0];
+    var name = prompt("Sohbetin yeni adı:", c.title || "");
+    if (name === null || !name.trim()) return;
+    c.title = titleFrom(name);
+    renderChatList();
+    saveHistory();
+}
+
+function deleteChat(id) {
+    if (busy) return;
+    if (!confirm("Bu sohbet kalıcı olarak silinsin mi?")) return;
+    chats = chats.filter(function(x) { return x.id !== id; });
+    if (chats.length === 0) chats.push(makeChat());
+    showChat(id === activeId ? chats[0].id : activeId);
+    saveHistory();
+}
+
+function clearAllData() {
+    if (busy) return;
+    if (!confirm("TÜM sohbetler kalıcı olarak silinsin mi?")) return;
+    chats = [makeChat()];
     localStorage.removeItem(STORAGE_KEY);
-    renderWelcome();
+    showChat(chats[0].id);
+    saveHistory();
+    document.getElementById("settings-save-msg").textContent = "✓ Tüm sohbetler silindi.";
 }
 
 function useCardPrompt(text, autoSend) {
@@ -643,33 +760,42 @@ function renderWelcome() {
 function saveHistory() {
     if (!userSettings.save_history) return;
     try {
-        var toSave = chatHistory.map(function(m) {
-            if (m.image_url && m.image_url.indexOf("data:") === 0) {
-                return { role: m.role, content: m.content + " (görsel kaydedilmedi, saklamak için indir)" };
-            }
-            return m;
+        var toSave = chats.map(function(c) {
+            return { id: c.id, title: c.title, messages: c.messages.map(function(m) {
+                if (m.image_url && m.image_url.indexOf("data:") === 0) {
+                    return { role: m.role, content: m.content + " (görsel kaydedilmedi, saklamak için indir)" };
+                }
+                return m;
+            }) };
         });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+        localStorage.setItem(CHATS_KEY, JSON.stringify({ active: activeId, chats: toSave }));
+        localStorage.removeItem(STORAGE_KEY);
     } catch (e) {}
 }
 
 function loadHistory() {
-    if (!userSettings.save_history) return;
-    try {
-        var raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-            var parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-                chatHistory = parsed;
-                document.getElementById("chat-box").innerHTML = "";
-                for (var i = 0; i < chatHistory.length; i++) {
-                    var item = chatHistory[i];
-                    var sender = item.role === "user" ? "user" : "bot";
-                    appendMessage(sender, item.content || "", item.image_url || "");
+    var wanted = null;
+    if (userSettings.save_history) {
+        try {
+            var saved = JSON.parse(localStorage.getItem(CHATS_KEY) || "null");
+            if (saved && Array.isArray(saved.chats)) {
+                chats = saved.chats.filter(function(c) { return c && c.id && Array.isArray(c.messages); });
+                wanted = saved.active;
+            } else {
+                var old = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+                if (Array.isArray(old) && old.length > 0) {
+                    var c = makeChat(old);
+                    c.title = titleFrom(old[0].content);
+                    chats = [c];
                 }
             }
-        }
-    } catch (e) {}
+        } catch (e) { chats = []; }
+    }
+    if (chats.length === 0) chats = [makeChat()];
+    var found = chats.some(function(c) { return c.id === wanted; });
+    showChat(found ? wanted : chats[0].id);
+    saveHistory();
+    closeSidebarOnMobile();
 }
 
 function handleFileSelect(inputEl) {
@@ -722,7 +848,9 @@ function sendMessage() {
     var personaSelect = document.getElementById("persona-select");
 
     var text = userInput.value.trim();
-    if (!text) return;
+    if (!text || busy) return;
+    busy = true;
+    document.body.classList.add("busy");
 
     appendMessage("user", text, "");
     userInput.value = "";
@@ -776,6 +904,9 @@ function sendMessage() {
             appendMessage("bot", replyText, imgUrl);
             chatHistory.push({ role: "user", content: text });
             chatHistory.push({ role: "assistant", content: replyText, image_url: imgUrl });
+            var current = chats.filter(function(c) { return c.id === activeId; })[0];
+            if (current && !current.title) current.title = titleFrom(text);
+            renderChatList();
             saveHistory();
             if (userSettings.auto_speak && replyText) {
                 speakText(replyText);
@@ -791,6 +922,8 @@ function sendMessage() {
         chatBox.appendChild(errDiv);
     })
     .finally(function() {
+        busy = false;
+        document.body.classList.remove("busy");
         sendBtn.disabled = false;
         userInput.focus();
     });
