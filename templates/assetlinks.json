@@ -1,8 +1,0 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.onrender.vatan_ai.twa",
-        "sha256_cert_fingerprints": ["60:A5:93:4A:88:02:37:23:55:CB:C0:59:C2:85:74:48:30:57:F5:E8:26:88:2F:61:3F:50:BE:E4:38:57:DE:D5"]
-      }
-    }]
