@@ -2,6 +2,10 @@ import os
 import re
 import functools
 import secrets
+try:
+    import pwa_assets
+except ImportError:  # dosya yüklenmediyse site yine açılır, sadece uygulama kurulumu kapalı olur
+    pwa_assets = None
 import json
 import time
 from datetime import timedelta
@@ -15,7 +19,7 @@ import hmac
 from collections import defaultdict, deque
 import urllib.parse
 import requests
-from flask import Flask, render_template, request, jsonify, redirect
+from flask import Flask, render_template, request, jsonify, redirect, Response
 
 app = Flask(__name__)
 
@@ -777,6 +781,46 @@ def admin_chats(uid):
             "SELECT title, messages FROM chats WHERE user_id = %s ORDER BY created_at DESC", (uid,)
         ).fetchall()
     return jsonify({"chats": [{"title": r[0], "messages": r[1]} for r in rows]})
+
+
+# ---------- Telefona uygulama gibi kurulum (PWA) ----------
+@app.route("/manifest.webmanifest")
+def pwa_manifest():
+    manifest = {
+        "id": "/",
+        "name": "Vatan AI",
+        "short_name": "Vatan AI",
+        "description": "Yerli ve milli yapay zeka asistanı",
+        "lang": "tr",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#f8fafc",
+        "theme_color": "#b91c1c",
+        "categories": ["productivity", "education"],
+        "icons": [
+            {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+    }
+    return Response(json.dumps(manifest), mimetype="application/manifest+json", headers={"Cache-Control": "no-cache"})
+
+
+@app.route("/sw.js")
+def pwa_service_worker():
+    if not pwa_assets:
+        return "", 404
+    return Response(pwa_assets.SW_JS, mimetype="application/javascript",
+                    headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@app.route("/icons/<name>")
+def pwa_icon(name):
+    data = pwa_assets.ICONS.get(name) if pwa_assets else None
+    if not data:
+        return "", 404
+    return Response(data, mimetype="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.route("/")
