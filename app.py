@@ -1,6 +1,7 @@
 import os
 import re
 import functools
+import secrets
 import json
 import time
 from datetime import timedelta
@@ -14,7 +15,7 @@ import hmac
 from collections import defaultdict, deque
 import urllib.parse
 import requests
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, redirect
 
 app = Flask(__name__)
 
@@ -323,6 +324,9 @@ def db():
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                 PRIMARY KEY (user_id, id))""")
             conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT false")
+            conn.execute("ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL")
+            conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS discord_id TEXT UNIQUE")
+            conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT")
         conn.commit()
         _db_ready = True
     return conn
@@ -338,7 +342,15 @@ def db_error(e):
 def me():
     uid = current_user_id() if ACCOUNTS_ON else None
     name = session.get("username") if uid else None
-    return jsonify({"enabled": ACCOUNTS_ON, "username": name, "admin": bool(name and name in ADMINS)})
+    linked = False
+    if uid:
+        with db() as conn:
+            row = conn.execute("SELECT discord_id FROM users WHERE id = %s", (uid,)).fetchone()
+        linked = bool(row and row[0])
+    return jsonify({
+        "enabled": ACCOUNTS_ON, "username": name, "display": session.get("display") if uid else None,
+        "admin": bool(name and name in ADMINS), "discord": DISCORD_ON, "discord_linked": linked,
+    })
 
 
 def read_credentials():
@@ -377,11 +389,16 @@ def admin_only(f):
     return wrapper
 
 
-def start_session(user_id, username):
+def login_user(user_id, username, display=None):
     session.clear()
     session.permanent = True
     session["user_id"] = user_id
     session["username"] = username
+    session["display"] = display or username
+
+
+def start_session(user_id, username):
+    login_user(user_id, username)
     return jsonify({"username": username, "admin": username in ADMINS})
 
 
@@ -394,6 +411,8 @@ def register():
     username, password = read_credentials()
     if not re.fullmatch(r"[a-z0-9_.]{3,30}", username):
         return jsonify({"error": "Kullanıcı adı 3-30 karakter olmalı (İngilizce harf, rakam, _ ve .)"}), 400
+    if username.startswith("dc_"):
+        return jsonify({"error": "Bu kullanıcı adı öneki ayrılmış."}), 400
     if not 8 <= len(password) <= 128:
         return jsonify({"error": "Şifre en az 8 karakter olmalı."}), 400
     with db() as conn:
@@ -416,7 +435,7 @@ def login():
     username, password = read_credentials()
     with db() as conn:
         row = conn.execute("SELECT id, password_hash, banned FROM users WHERE username = %s", (username,)).fetchone()
-    if not row or len(password) > 128 or not check_password_hash(row[1], password):
+    if not row or not row[1] or len(password) > 128 or not check_password_hash(row[1], password):
         return jsonify({"error": "Kullanıcı adı veya şifre yanlış."}), 401
     if row[2]:
         return jsonify({"error": "Bu hesap engellenmiş."}), 403
@@ -475,13 +494,166 @@ def change_chat(chat_id):
     return jsonify({"ok": True})
 
 
+# ---------- Discord ile giriş ve bot bağlantısı ----------
+DISCORD_CLIENT_ID = os.environ.get("DISCORD_CLIENT_ID", "").strip()
+DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "").strip()
+SITE_URL = os.environ.get("SITE_URL", "https://vatan-ai.onrender.com").strip().rstrip("/")
+DISCORD_REDIRECT = SITE_URL + "/auth/discord/callback"
+DISCORD_ON = bool(ACCOUNTS_ON and DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET)
+
+
+def discord_done(code):
+    return redirect("/?discord=" + code)
+
+
+def start_discord(link_uid=None):
+    if not DISCORD_ON:
+        return discord_done("kapali")
+    state = secrets.token_urlsafe(24)
+    session["oauth_state"] = state
+    session["oauth_link"] = link_uid
+    query = urllib.parse.urlencode({
+        "client_id": DISCORD_CLIENT_ID,
+        "redirect_uri": DISCORD_REDIRECT,
+        "response_type": "code",
+        "scope": "identify",
+        "state": state,
+        "prompt": "none",
+    })
+    return redirect("https://discord.com/oauth2/authorize?" + query)
+
+
+@app.route("/auth/discord")
+def discord_login():
+    return start_discord()
+
+
+@app.route("/auth/discord/link")
+def discord_link():
+    uid = current_user_id()
+    if not uid:
+        return discord_done("giris")
+    return start_discord(uid)
+
+
+@app.route("/auth/discord/callback")
+def discord_callback():
+    if not DISCORD_ON:
+        return discord_done("kapali")
+    state = session.pop("oauth_state", None)
+    link_uid = session.pop("oauth_link", None)
+    code = request.args.get("code", "")
+    given = request.args.get("state", "")
+    if not state or not code or not hmac.compare_digest(state, given):
+        return discord_done("hata")
+    if rate_limited():
+        return discord_done("cok_istek")
+    if link_uid and current_user_id() != link_uid:
+        return discord_done("giris")
+    try:
+        token = requests.post(
+            "https://discord.com/api/oauth2/token",
+            data={
+                "client_id": DISCORD_CLIENT_ID,
+                "client_secret": DISCORD_CLIENT_SECRET,
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": DISCORD_REDIRECT,
+            },
+            timeout=10,
+        )
+        access = token.json().get("access_token") if token.status_code == 200 else None
+        if not access:
+            return discord_done("hata")
+        who = requests.get(
+            "https://discord.com/api/users/@me",
+            headers={"Authorization": "Bearer " + access},
+            timeout=10,
+        )
+        info = who.json() if who.status_code == 200 else {}
+    except Exception as e:
+        print("Discord giriş hatası:", type(e).__name__, flush=True)
+        return discord_done("hata")
+    discord_id = str(info.get("id") or "")
+    if not re.fullmatch(r"[0-9]{5,25}", discord_id):
+        return discord_done("hata")
+    display = (str(info.get("global_name") or info.get("username") or "").replace("\x00", "")[:40]) or None
+
+    with db() as conn:
+        if link_uid:
+            owner = conn.execute("SELECT id FROM users WHERE discord_id = %s", (discord_id,)).fetchone()
+            if owner and owner[0] != link_uid:
+                return discord_done("kullanimda")
+            conn.execute("UPDATE users SET discord_id = %s WHERE id = %s", (discord_id, link_uid))
+            return discord_done("baglandi")
+        row = conn.execute("SELECT id, username, banned FROM users WHERE discord_id = %s", (discord_id,)).fetchone()
+        if not row:
+            row = conn.execute(
+                "INSERT INTO users (username, password_hash, discord_id, display_name) "
+                "VALUES (%s, NULL, %s, %s) ON CONFLICT DO NOTHING RETURNING id, username, banned",
+                ("dc_" + discord_id, discord_id, display),
+            ).fetchone()
+        if not row:
+            row = conn.execute("SELECT id, username, banned FROM users WHERE discord_id = %s", (discord_id,)).fetchone()
+        if not row:
+            return discord_done("hata")
+        if row[2]:
+            return discord_done("engelli")
+        if display:
+            conn.execute("UPDATE users SET display_name = %s WHERE id = %s", (display, row[0]))
+    login_user(row[0], row[1], display or row[1])
+    return discord_done("ok")
+
+
+def bot_discord_id():
+    """İstek doğrulanmış Discord botundan geliyorsa kullanıcının Discord numarası, yoksa None."""
+    secret = os.environ.get("BOT_SECRET", "")
+    given = request.headers.get("X-Bot-Secret", "")
+    if secret and hmac.compare_digest(given.encode(), secret.encode()):
+        return re.sub(r"[^0-9]", "", request.headers.get("X-Discord-User", ""))[:25] or None
+    return None
+
+
+def mirror_to_account(user_message, reply_text):
+    """Discord'u bağlı hesabın 'Discord sohbeti'ne bot konuşmasını ekler."""
+    discord_id = bot_discord_id()
+    if not (ACCOUNTS_ON and discord_id):
+        return
+    try:
+        with db() as conn:
+            row = conn.execute("SELECT id FROM users WHERE discord_id = %s AND NOT banned", (discord_id,)).fetchone()
+            if not row:
+                return
+            uid = row[0]
+            cur = conn.execute(
+                "SELECT messages FROM chats WHERE user_id = %s AND id = 'discord' FOR UPDATE", (uid,)
+            ).fetchone()
+            msgs = list(cur[0]) if cur else []
+            msgs += [
+                {"role": "user", "content": user_message[:4000].replace("\x00", "")},
+                {"role": "assistant", "content": reply_text[:8000].replace("\x00", "")},
+            ]
+            conn.execute(
+                "INSERT INTO chats (user_id, id, title, messages) VALUES (%s, 'discord', 'Discord sohbeti', %s) "
+                "ON CONFLICT (user_id, id) DO UPDATE SET messages = EXCLUDED.messages",
+                (uid, json.dumps(msgs[-100:])),
+            )
+    except Exception as e:
+        print("Discord sohbet kaydı hatası:", type(e).__name__, flush=True)
+
+
+def reply_ok(reply_text, user_message, sources):
+    mirror_to_account(user_message, reply_text)
+    return jsonify({"reply": reply_text, "sources": sources})
+
+
 # ---------- Yönetici paneli ----------
 @app.route("/api/admin/overview")
 @admin_only
 def admin_overview():
     with db() as conn:
         users = conn.execute(
-            "SELECT u.id, u.username, u.created_at, u.banned, count(c.id) "
+            "SELECT u.id, u.username, u.created_at, u.banned, count(c.id), u.display_name, u.discord_id IS NOT NULL "
             "FROM users u LEFT JOIN chats c ON c.user_id = u.id "
             "GROUP BY u.id ORDER BY u.created_at DESC LIMIT 500"
         ).fetchall()
@@ -492,7 +664,7 @@ def admin_overview():
         "stats": {"users": total_users, "new_24h": new_24h, "chats": total_chats},
         "users": [
             {"id": r[0], "username": r[1], "created_at": r[2].isoformat(), "banned": r[3],
-             "chats": r[4], "admin": r[1] in ADMINS}
+             "chats": r[4], "admin": r[1] in ADMINS, "display": r[5], "discord": r[6]}
             for r in users
         ],
     })
@@ -631,7 +803,7 @@ def handle_chat():
                 if "choices" in result and len(result["choices"]) > 0:
                     reply_text = result["choices"][0]["message"]["content"]
                     if reply_text:
-                        return jsonify({"reply": reply_text, "sources": sources})
+                        return reply_ok(reply_text, user_message, sources)
                 elif "error" in result:
                     last_error = str(result["error"])
             else:
@@ -646,7 +818,7 @@ def handle_chat():
             timeout=20,
         )
         if fallback_resp.status_code == 200 and fallback_resp.text.strip():
-            return jsonify({"reply": fallback_resp.text.strip(), "sources": sources})
+            return reply_ok(fallback_resp.text.strip(), user_message, sources)
     except Exception:
         pass
 
