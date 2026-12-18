@@ -951,6 +951,11 @@ def not_found(e):
 @app.errorhandler(500)
 def server_error(e):
     return jsonify({"error": "Sunucu iç hatası (500). Lütfen tekrar deneyin."}), 500
+from flask import send_from_directory
+
+@app.route('/.well-known/<path:filename>')
+def well_known(filename):
+    return send_from_directory('.well-known', filename)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
