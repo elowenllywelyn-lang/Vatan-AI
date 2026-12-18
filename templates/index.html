@@ -1270,4 +1270,32 @@ if ("serviceWorker" in navigator) {
 </script>
 
 </body>
+<!-- Vatan AI Özel Splash Screen -->
+<div id="vatan-splash" style="position:fixed;inset:0;background:#0d1117;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 0.5s ease;">
+  <div style="font-size:3.5rem;margin-bottom:12px;animation:pulse 1.5s infinite;">🇹🇷</div>
+  <h1 style="color:#ffffff;font-family:sans-serif;font-size:1.7rem;margin:0;letter-spacing:1px;">Vatan AI</h1>
+  <p style="color:#8b949e;font-family:sans-serif;font-size:0.9rem;margin-top:8px;">Yerli ve Milli Yapay Zeka Asistanı</p>
+  <div style="width:140px;height:3px;background:#21262d;border-radius:4px;overflow:hidden;margin-top:20px;">
+    <div style="width:60%;height:100%;background:#e11d48;animation:loadingBar 1.2s infinite ease-in-out;"></div>
+  </div>
+</div>
+
+<style>
+  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  @keyframes loadingBar { 0% { transform: translateX(-100%); } 100% { transform: translateX(200%); } }
+</style>
+
+<script>
+  window.addEventListener("load", () => {
+    setTimeout(() => {
+      const splash = document.getElementById("vatan-splash");
+      if (splash) {
+        splash.style.opacity = "0";
+        setTimeout(() => splash.remove(), 500);
+      }
+    }, 900);
+  });
+</script>
+
 </html>
+
