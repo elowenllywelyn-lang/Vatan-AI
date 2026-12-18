@@ -647,6 +647,72 @@ def reply_ok(reply_text, user_message, sources):
     return jsonify({"reply": reply_text, "sources": sources})
 
 
+# ---------- Discord botunun çağırdığı komut ucu ----------
+def bot_account(discord_id):
+    with db() as conn:
+        return conn.execute("SELECT id, username, banned FROM users WHERE discord_id = %s", (discord_id,)).fetchone()
+
+
+@app.route("/api/bot/command", methods=["POST"])
+def bot_command():
+    """Yalnızca BOT_SECRET'ı bilen bot çağırabilir. Yetki, Discord numarasına bağlı site hesabından okunur."""
+    discord_id = bot_discord_id()
+    if not discord_id:
+        return jsonify({"error": "Yetkisiz."}), 401
+    if rate_limited():
+        return jsonify({"error": "Çok fazla istek."}), 429
+    if not ACCOUNTS_ON:
+        return jsonify({"text": "Üyelik sistemi şu an kapalı."})
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
+    cmd = str(data.get("cmd") or "")
+    target = str(data.get("target") or "").strip().lower()[:40]
+    account = bot_account(discord_id)
+
+    if cmd == "hesap":
+        if not account:
+            text = "\n".join([
+                "Discord hesabın siteye bağlı değil.",
+                "1. <" + SITE_URL + "> adresine gir",
+                "2. Giriş yap (ya da Discord ile giriş yap)",
+                "3. Sağ üstteki **🔗 Discord bağla** butonuna bas",
+                "Bağlayınca bottaki konuşmaların sitede 'Discord sohbeti' olarak görünür.",
+            ])
+        else:
+            text = "✅ Hesabın bağlı: **" + account[1] + "**" + (" (yönetici)" if account[1] in ADMINS else "") \
+                + (" 🚫 engelli" if account[2] else "")
+        return jsonify({"text": text})
+
+    if cmd == "sifirla":
+        if account:
+            with db() as conn:
+                conn.execute("DELETE FROM chats WHERE user_id = %s AND id = 'discord'", (account[0],))
+            return jsonify({"text": "Konuşma geçmişin sıfırlandı ✅ Sitedeki 'Discord sohbeti' de silindi."})
+        return jsonify({"text": "Konuşma geçmişin sıfırlandı ✅"})
+
+    if cmd in ("istatistik", "engelle", "engel-kaldir"):
+        if not (account and account[1] in ADMINS and not account[2]):
+            return jsonify({"text": "Bu komut için yetkin yok. (Önce `/hesap` ile site hesabını bağla.)"})
+        with db() as conn:
+            if cmd == "istatistik":
+                total = conn.execute("SELECT count(*) FROM users").fetchone()[0]
+                new = conn.execute("SELECT count(*) FROM users WHERE created_at > now() - interval '1 day'").fetchone()[0]
+                banned = conn.execute("SELECT count(*) FROM users WHERE banned").fetchone()[0]
+                chats = conn.execute("SELECT count(*) FROM chats").fetchone()[0]
+                return jsonify({"text": "📊 Üye: **%d** · Son 24 saatte yeni: **%d** · Engelli: **%d** · Kayıtlı sohbet: **%d**" % (total, new, banned, chats)})
+            row = conn.execute("SELECT id, username FROM users WHERE username = %s", (target,)).fetchone() if target else None
+            if not row:
+                return jsonify({"text": "Böyle bir kullanıcı bulunamadı: `" + target.replace("`", "") + "`"})
+            if row[1] in ADMINS:
+                return jsonify({"text": "Yöneticiler üzerinde bu işlem yapılamaz."})
+            ban = cmd == "engelle"
+            conn.execute("UPDATE users SET banned = %s WHERE id = %s", (ban, row[0]))
+            return jsonify({"text": ("🚫 Engellendi: **" if ban else "✅ Engeli kalktı: **") + row[1] + "**"})
+
+    return jsonify({"text": "Bilinmeyen komut."})
+
+
 # ---------- Yönetici paneli ----------
 @app.route("/api/admin/overview")
 @admin_only
