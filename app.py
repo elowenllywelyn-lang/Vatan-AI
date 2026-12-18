@@ -1,5 +1,6 @@
 import os
 import re
+import functools
 import json
 import time
 from datetime import timedelta
@@ -223,6 +224,8 @@ _hits_lock = threading.Lock()
 
 
 def rate_limited():
+    if is_admin():
+        return False
     secret = os.environ.get("BOT_SECRET", "")
     given = request.headers.get("X-Bot-Secret", "")
     if secret and hmac.compare_digest(given.encode(), secret.encode()):
@@ -319,6 +322,7 @@ def db():
                 messages JSONB NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                 PRIMARY KEY (user_id, id))""")
+            conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT false")
         conn.commit()
         _db_ready = True
     return conn
@@ -332,7 +336,9 @@ def db_error(e):
 
 @app.route("/api/me")
 def me():
-    return jsonify({"enabled": ACCOUNTS_ON, "username": session.get("username") if ACCOUNTS_ON else None})
+    uid = current_user_id() if ACCOUNTS_ON else None
+    name = session.get("username") if uid else None
+    return jsonify({"enabled": ACCOUNTS_ON, "username": name, "admin": bool(name and name in ADMINS)})
 
 
 def read_credentials():
@@ -342,12 +348,41 @@ def read_credentials():
     return str(data.get("username") or "").strip().lower(), str(data.get("password") or "")
 
 
+ADMINS = {u.strip().lower() for u in os.environ.get("ADMIN_USERS", "").split(",") if u.strip()}
+
+
+def is_admin():
+    return bool(ACCOUNTS_ON and session.get("user_id") and session.get("username") in ADMINS)
+
+
+def current_user_id():
+    """Giriş yapmış ve engellenmemiş kullanıcının id'si, yoksa None."""
+    uid = session.get("user_id") if ACCOUNTS_ON else None
+    if not uid:
+        return None
+    with db() as conn:
+        row = conn.execute("SELECT banned FROM users WHERE id = %s", (uid,)).fetchone()
+    if not row or row[0]:
+        session.clear()
+        return None
+    return uid
+
+
+def admin_only(f):
+    @functools.wraps(f)
+    def wrapper(*args, **kwargs):
+        if not is_admin():
+            return jsonify({"error": "Bu işlem için yetkin yok."}), 403
+        return f(*args, **kwargs)
+    return wrapper
+
+
 def start_session(user_id, username):
     session.clear()
     session.permanent = True
     session["user_id"] = user_id
     session["username"] = username
-    return jsonify({"username": username})
+    return jsonify({"username": username, "admin": username in ADMINS})
 
 
 @app.route("/api/register", methods=["POST"])
@@ -380,9 +415,11 @@ def login():
         return jsonify({"error": "Çok fazla deneme. Bir dakika sonra tekrar dene."}), 429
     username, password = read_credentials()
     with db() as conn:
-        row = conn.execute("SELECT id, password_hash FROM users WHERE username = %s", (username,)).fetchone()
+        row = conn.execute("SELECT id, password_hash, banned FROM users WHERE username = %s", (username,)).fetchone()
     if not row or len(password) > 128 or not check_password_hash(row[1], password):
         return jsonify({"error": "Kullanıcı adı veya şifre yanlış."}), 401
+    if row[2]:
+        return jsonify({"error": "Bu hesap engellenmiş."}), 403
     return start_session(row[0], username)
 
 
@@ -395,7 +432,7 @@ def logout():
 
 @app.route("/api/chats")
 def list_chats():
-    uid = session.get("user_id") if ACCOUNTS_ON else None
+    uid = current_user_id()
     if not uid:
         return jsonify({"error": "Giriş yapmalısın."}), 401
     with db() as conn:
@@ -407,7 +444,7 @@ def list_chats():
 
 @app.route("/api/chats/<chat_id>", methods=["PUT", "DELETE"])
 def change_chat(chat_id):
-    uid = session.get("user_id") if ACCOUNTS_ON else None
+    uid = current_user_id()
     if not uid:
         return jsonify({"error": "Giriş yapmalısın."}), 401
     if not re.fullmatch(r"[a-z0-9]{1,40}", chat_id):
@@ -436,6 +473,72 @@ def change_chat(chat_id):
             (uid, chat_id, title, raw),
         )
     return jsonify({"ok": True})
+
+
+# ---------- Yönetici paneli ----------
+@app.route("/api/admin/overview")
+@admin_only
+def admin_overview():
+    with db() as conn:
+        users = conn.execute(
+            "SELECT u.id, u.username, u.created_at, u.banned, count(c.id) "
+            "FROM users u LEFT JOIN chats c ON c.user_id = u.id "
+            "GROUP BY u.id ORDER BY u.created_at DESC LIMIT 500"
+        ).fetchall()
+        total_users = conn.execute("SELECT count(*) FROM users").fetchone()[0]
+        new_24h = conn.execute("SELECT count(*) FROM users WHERE created_at > now() - interval '1 day'").fetchone()[0]
+        total_chats = conn.execute("SELECT count(*) FROM chats").fetchone()[0]
+    return jsonify({
+        "stats": {"users": total_users, "new_24h": new_24h, "chats": total_chats},
+        "users": [
+            {"id": r[0], "username": r[1], "created_at": r[2].isoformat(), "banned": r[3],
+             "chats": r[4], "admin": r[1] in ADMINS}
+            for r in users
+        ],
+    })
+
+
+def target_user(conn, uid):
+    row = conn.execute("SELECT username FROM users WHERE id = %s", (uid,)).fetchone()
+    if not row:
+        return None, (jsonify({"error": "Kullanıcı bulunamadı."}), 404)
+    if row[0] in ADMINS:
+        return None, (jsonify({"error": "Yöneticiler üzerinde bu işlem yapılamaz."}), 400)
+    return row[0], None
+
+
+@app.route("/api/admin/users/<int:uid>/ban", methods=["POST"])
+@admin_only
+def admin_ban(uid):
+    data = request.get_json(silent=True)
+    banned = bool(data.get("banned")) if isinstance(data, dict) else True
+    with db() as conn:
+        name, err = target_user(conn, uid)
+        if err:
+            return err
+        conn.execute("UPDATE users SET banned = %s WHERE id = %s", (banned, uid))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/admin/users/<int:uid>", methods=["DELETE"])
+@admin_only
+def admin_delete(uid):
+    with db() as conn:
+        name, err = target_user(conn, uid)
+        if err:
+            return err
+        conn.execute("DELETE FROM users WHERE id = %s", (uid,))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/admin/users/<int:uid>/chats")
+@admin_only
+def admin_chats(uid):
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT title, messages FROM chats WHERE user_id = %s ORDER BY created_at DESC", (uid,)
+        ).fetchall()
+    return jsonify({"chats": [{"title": r[0], "messages": r[1]} for r in rows]})
 
 
 @app.route("/")
