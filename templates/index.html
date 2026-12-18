@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vatan AI — Yerli ve Milli Yapay Zeka Asistanı</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#b91c1c">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Vatan AI">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%23991b1b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 18 L30 48 L35 48 L49 18 L41 18 L32.5 38 L24 18 Z' fill='%23ffffff'/%3E%3Cpath d='M51 11 L52.5 15 L56.5 15 L53.3 17.4 L54.5 21.2 L51 18.8 L47.5 21.2 L48.7 17.4 L45.5 15 L49.5 15 Z' fill='%23ffffff'/%3E%3C/svg%3E">
     <style>
         :root {
@@ -201,6 +208,7 @@
         <button type="button" class="btn-top" onclick="toggleSidebar()" title="Sohbetler">💬 Sohbetler</button>
         <button type="button" class="btn-top" onclick="newChat()" title="Yeni Sohbet">➕ Yeni</button>
         <button type="button" class="btn-top" onclick="openSettings()" title="Ayarlar">⚙️ Ayarlar</button>
+        <button type="button" class="btn-top" id="btn-install" onclick="installApp()" style="display:none;">📲 Uygulamayı yükle</button>
         <a class="btn-top" id="btn-discord-link" href="/auth/discord/link" style="display:none;" title="Discord botuyla aynı hesabı kullan">🔗 Discord bağla</a>
         <button type="button" class="btn-top" id="btn-admin" onclick="openAdmin()" style="display:none;">🛠️ Admin</button>
         <button type="button" class="btn-top" id="btn-account" onclick="accountClick()" style="display:none;">👤 Giriş yap</button>
@@ -1237,6 +1245,28 @@ populateSettingsForm();
 loadHistory();
 initAccount();
 showDiscordResult();
+
+var installPrompt = null;
+window.addEventListener("beforeinstallprompt", function(e) {
+    e.preventDefault();
+    installPrompt = e;
+    document.getElementById("btn-install").style.display = "";
+});
+window.addEventListener("appinstalled", function() {
+    installPrompt = null;
+    document.getElementById("btn-install").style.display = "none";
+});
+function installApp() {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    installPrompt = null;
+    document.getElementById("btn-install").style.display = "none";
+}
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function() {
+        navigator.serviceWorker.register("/sw.js").catch(function() {});
+    });
+}
 </script>
 
 </body>
