@@ -136,6 +136,14 @@
         .btn-save-settings { background: var(--accent); color: #fff; border: none; padding: 9px 22px; border-radius: 9px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
         .btn-save-settings:hover { background: var(--accent-hover); }
 
+        .admin-box { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 18px; width: 100%; max-width: 720px; max-height: 85vh; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+        .admin-stats { font-size: 13px; color: var(--text-muted); }
+        .admin-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--border-color); font-size: 13.5px; }
+        .admin-name { font-weight: 700; flex: 1; min-width: 120px; }
+        .admin-meta { color: var(--text-muted); font-size: 12px; }
+        .admin-chat { border: 1px solid var(--border-color); border-radius: 10px; padding: 10px; margin-top: 8px; }
+        .admin-chat h4 { font-size: 13.5px; margin-bottom: 6px; }
+        .admin-msg { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; margin-bottom: 6px; }
         .auth-box { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 18px; width: 100%; max-width: 360px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
         .auth-head { display: flex; justify-content: space-between; align-items: center; }
         .auth-box small { color: var(--text-muted); text-align: center; font-size: 11.5px; }
@@ -190,6 +198,7 @@
         <button type="button" class="btn-top" onclick="toggleSidebar()" title="Sohbetler">💬 Sohbetler</button>
         <button type="button" class="btn-top" onclick="newChat()" title="Yeni Sohbet">➕ Yeni</button>
         <button type="button" class="btn-top" onclick="openSettings()" title="Ayarlar">⚙️ Ayarlar</button>
+        <button type="button" class="btn-top" id="btn-admin" onclick="openAdmin()" style="display:none;">🛠️ Admin</button>
         <button type="button" class="btn-top" id="btn-account" onclick="accountClick()" style="display:none;">👤 Giriş yap</button>
     </div>
 </header>
@@ -207,6 +216,16 @@
         <button type="button" class="auth-switch" id="auth-switch" onclick="openAuth(!registering)"></button>
         <small>Şifre sıfırlama yok, şifreni unutma.</small>
     </form>
+</div>
+
+<div class="modal-overlay" id="admin-modal" onclick="if(event.target===this) closeAdmin()">
+    <div class="admin-box">
+        <div class="auth-head">
+            <h3>🛠️ Yönetici paneli</h3>
+            <button type="button" class="modal-close" onclick="closeAdmin()">✕</button>
+        </div>
+        <div id="admin-body"></div>
+    </div>
 </div>
 
 <div class="main-area">
@@ -371,7 +390,7 @@
 
                 <div class="tab-pane" id="tab-data">
                     <h4>Veri ve Gizlilik Kontrolü</h4>
-                    <p class="desc">Üye değilsen sohbet geçmişin kendi tarayıcında, giriş yaptıysan Vatan AI veritabanında saklanır. Yanıt üretmek için mesajların OpenRouter'a (yedek olarak Pollinations'a), internette arama açıkken mesajın Tavily'ye, görsel istekleri Pollinations veya Stable Horde'a gönderilir. Özel veya hassas bilgi yazma.</p>
+                    <p class="desc">Üye değilsen sohbet geçmişin kendi tarayıcında, giriş yaptıysan Vatan AI veritabanında saklanır. Kötüye kullanımı önlemek için yönetici üyelerin sohbetlerini görebilir. Yanıt üretmek için mesajların OpenRouter'a (yedek olarak Pollinations'a), internette arama açıkken mesajın Tavily'ye, görsel istekleri Pollinations veya Stable Horde'a gönderilir. Özel veya hassas bilgi yazma.</p>
 
                     <div class="setting-group toggle-row">
                         <div>
@@ -492,8 +511,9 @@ function loadAccountChats() {
     });
 }
 
-function setAccount(name) {
+function setAccount(name, admin) {
     account = name;
+    document.getElementById("btn-admin").style.display = (name && admin) ? "" : "none";
     var b = document.getElementById("btn-account");
     b.style.display = "";
     b.textContent = name ? "👤 " + name + " (çıkış)" : "👤 Giriş yap";
@@ -502,9 +522,81 @@ function setAccount(name) {
 function initAccount() {
     api("GET", "/api/me").then(function(d) {
         if (!d.enabled) return;
-        setAccount(d.username);
+        setAccount(d.username, d.admin);
         if (d.username) return loadAccountChats();
     }).catch(function() {});
+}
+
+function el(tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+}
+
+function openAdmin() {
+    document.getElementById("admin-modal").style.display = "flex";
+    loadAdmin();
+}
+
+function closeAdmin() {
+    document.getElementById("admin-modal").style.display = "none";
+}
+
+function loadAdmin() {
+    var body = document.getElementById("admin-body");
+    body.textContent = "Yükleniyor...";
+    api("GET", "/api/admin/overview").then(renderAdmin).catch(function(e) { body.textContent = e.message; });
+}
+
+function renderAdmin(d) {
+    var body = document.getElementById("admin-body");
+    body.innerHTML = "";
+    body.appendChild(el("p", "Üye: " + d.stats.users + " · Son 24 saatte yeni: " + d.stats.new_24h + " · Kayıtlı sohbet: " + d.stats.chats, "admin-stats"));
+    d.users.forEach(function(u) {
+        var row = el("div", undefined, "admin-row");
+        row.appendChild(el("span", u.username + (u.admin ? " (yönetici)" : "") + (u.banned ? " 🚫 engelli" : ""), "admin-name"));
+        row.appendChild(el("span", u.chats + " sohbet · " + new Date(u.created_at).toLocaleDateString("tr-TR"), "admin-meta"));
+        if (!u.admin) {
+            var b1 = el("button", "Sohbetler", "mini-btn");
+            b1.type = "button"; b1.onclick = function() { viewUserChats(u); };
+            var b2 = el("button", u.banned ? "Engeli kaldır" : "Engelle", "mini-btn");
+            b2.type = "button"; b2.onclick = function() { banUser(u); };
+            var b3 = el("button", "Sil", "mini-btn");
+            b3.type = "button"; b3.onclick = function() { deleteUser(u); };
+            row.appendChild(b1); row.appendChild(b2); row.appendChild(b3);
+        }
+        body.appendChild(row);
+    });
+}
+
+function banUser(u) {
+    if (!confirm(u.username + (u.banned ? " için engel kaldırılsın mı?" : " engellensin mi? Giriş yapamaz."))) return;
+    api("POST", "/api/admin/users/" + u.id + "/ban", { banned: !u.banned }).then(loadAdmin).catch(function(e) { alert(e.message); });
+}
+
+function deleteUser(u) {
+    if (!confirm(u.username + " hesabı ve tüm sohbetleri KALICI olarak silinsin mi?")) return;
+    api("DELETE", "/api/admin/users/" + u.id).then(loadAdmin).catch(function(e) { alert(e.message); });
+}
+
+function viewUserChats(u) {
+    var body = document.getElementById("admin-body");
+    api("GET", "/api/admin/users/" + u.id + "/chats").then(function(d) {
+        body.innerHTML = "";
+        var back = el("button", "← Geri", "mini-btn");
+        back.type = "button"; back.onclick = loadAdmin;
+        body.appendChild(back);
+        body.appendChild(el("p", u.username + " kullanıcısının sohbetleri (" + d.chats.length + ")", "admin-stats"));
+        d.chats.forEach(function(c) {
+            var box = el("div", undefined, "admin-chat");
+            box.appendChild(el("h4", c.title || "Yeni sohbet"));
+            c.messages.forEach(function(m) {
+                box.appendChild(el("div", (m.role === "user" ? "Kullanıcı: " : "Vatan: ") + (m.content || ""), "admin-msg"));
+            });
+            body.appendChild(box);
+        });
+    }).catch(function(e) { alert(e.message); });
 }
 
 function accountClick() {
@@ -539,7 +631,7 @@ function submitAuth(e) {
         password: document.getElementById("auth-pass").value
     }).then(function(d) {
         closeAuth();
-        setAccount(d.username);
+        setAccount(d.username, d.admin);
         return loadAccountChats();
     }).catch(function(err) {
         document.getElementById("auth-error").textContent = err.message;
